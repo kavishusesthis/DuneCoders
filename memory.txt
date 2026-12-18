@@ -1,0 +1,31 @@
+Submission Details - 
+
+*Round* *2* : *Development* *and* *Implementation*
+
+*Prototype* *Submission*
+
+Submit a working or partially working prototype demonstrating the core functionality of the proposed solution.
+*PPT* *Submission* *(5* *–6 Slides* *)*
+
+Slides should exclude the front (title) and back (thank you) slides.
+The presentation must clearly explain:
+Problem Statement
+Proposed Solution and its key features
+Technology Stack used
+Challenges faced during development
+Future Scope and Scalability
+
+PS: Arrakis Pulse – The Spice & Sand Protocol
+
+He who controls the data controls the spice, and one wrong vibration wakes the deep.
+
+On the unforgiving sands of Arrakis, survival depends on balancing scarce resources, predicting environmental threats, and preventing sabotage. Your mission is to develop a Desert Survival and Resource Intelligence System that optimizes spice extraction, predicts sandworm activity, manages water reserves, and detects suspicious transactions.
+
+Key Focus Areas
+
+Predictive Analytics
+Resource Optimization
+Pathfinding Algorithms
+Data Security and Integrity
+Interactive Simulations
+
