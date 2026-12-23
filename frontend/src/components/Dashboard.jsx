@@ -1,5 +1,5 @@
 import DetailPanel from './DetailPanel'
-import { coverage, format, riskLevel } from './helpers'
+import { SPICE_STATUS, TARGET_DAYS, WATER_STATUS, litres, tonnes } from './helpers'
 
 export function Bar({ value, kind }) {
   const percent = Math.round(Math.max(0, Math.min(1, value)) * 100)
@@ -10,31 +10,32 @@ export function Bar({ value, kind }) {
   )
 }
 
-function WaterList({ settlements, selectedId, onSelect }) {
-  // The settlements that are shortest of water come first.
-  const sorted = [...settlements].sort((a, b) => coverage(a) - coverage(b))
+function WaterList({ data, selectedId, onSelect }) {
   return (
-    <ul className="list">
-      {sorted.map((s) => (
-        <li key={s.id}>
-          <button className="row" aria-pressed={selectedId === s.id} onClick={() => onSelect(s.id)}>
-            <span className="row-top">
-              <span>{s.name}</span>
-              <strong>{Math.round(coverage(s) * 100)}% met</strong>
-            </span>
-            <Bar value={coverage(s)} kind="water" />
-            <span className="row-note">
-              {format(s.water_allocated)} of {format(s.water_demand)} units
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
+    <>
+      {data.waterSummary && <p className="summary">{data.waterSummary}</p>}
+      <ul className="list">
+        {data.settlements.map((s) => (
+          <li key={s.id}>
+            <button className="row" aria-pressed={selectedId === s.id} onClick={() => onSelect(s.id)}>
+              <span className="row-top">
+                <span>{s.name}</span>
+                <strong>{s.days.toFixed(1)} days</strong>
+              </span>
+              <Bar value={s.days / TARGET_DAYS} kind="water" />
+              <span className="row-note">
+                {WATER_STATUS[s.status] || s.status}, {s.allocated > 0 ? `gets ${litres(s.allocated)}` : 'needs no delivery'}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
 function SpiceList({ zones, selectedId, onSelect }) {
-  const maxYield = Math.max(1, ...zones.map((z) => z.predicted_yield))
+  const maxYield = Math.max(0.01, ...zones.map((z) => z.predictedYield))
   return (
     <ul className="list">
       {zones.map((z) => (
@@ -44,10 +45,12 @@ function SpiceList({ zones, selectedId, onSelect }) {
               <span>
                 #{z.priority} {z.name}
               </span>
-              <strong>{format(z.predicted_yield)} units</strong>
+              <strong>{tonnes(z.predictedYield)}</strong>
             </span>
-            <Bar value={z.predicted_yield / maxYield} kind="spice" />
-            <span className="row-note">{riskLevel(z.risk)} risk</span>
+            <Bar value={z.predictedYield / maxYield} kind="spice" />
+            <span className="row-note">
+              {SPICE_STATUS[z.status] || z.status}, quota {tonnes(z.quota)}
+            </span>
           </button>
         </li>
       ))}
@@ -56,28 +59,28 @@ function SpiceList({ zones, selectedId, onSelect }) {
 }
 
 export default function Dashboard({ data, tab, onTab, selected, onSelect }) {
-  const demand = data.settlements.reduce((sum, s) => sum + s.water_demand, 0)
-  const reserve = data.facilities.reduce((sum, f) => sum + f.reserve, 0)
-  const totalYield = data.zones.reduce((sum, z) => sum + z.predicted_yield, 0)
+  const demand = data.settlements.reduce((sum, s) => sum + s.demand, 0)
+  const remaining = data.facilities.reduce((sum, f) => sum + f.remaining, 0)
+  const totalYield = data.zones.reduce((sum, z) => sum + z.predictedYield, 0)
 
   return (
     <aside className="dashboard">
       <dl className="totals">
         <div>
           <dt>Water demand</dt>
-          <dd>{format(demand)}</dd>
+          <dd>{Math.round(demand / 1000)} kL</dd>
         </div>
         <div>
-          <dt>Water reserve</dt>
-          <dd>{format(reserve)}</dd>
+          <dt>Reserve left</dt>
+          <dd>{Math.round(remaining / 1000)} kL</dd>
         </div>
         <div>
           <dt>Spice yield</dt>
-          <dd>{format(totalYield)}</dd>
+          <dd>{totalYield.toFixed(1)} t</dd>
         </div>
       </dl>
 
-      {selected && <DetailPanel data={data} item={selected} onClose={() => onSelect(null)} />}
+      {selected && <DetailPanel item={selected} onClose={() => onSelect(null)} />}
 
       <div className="tabs">
         <button aria-pressed={tab === 'water'} onClick={() => onTab('water')}>
@@ -88,7 +91,7 @@ export default function Dashboard({ data, tab, onTab, selected, onSelect }) {
         </button>
       </div>
       {tab === 'water' ? (
-        <WaterList settlements={data.settlements} selectedId={selected?.id} onSelect={onSelect} />
+        <WaterList data={data} selectedId={selected?.id} onSelect={onSelect} />
       ) : (
         <SpiceList zones={data.zones} selectedId={selected?.id} onSelect={onSelect} />
       )}

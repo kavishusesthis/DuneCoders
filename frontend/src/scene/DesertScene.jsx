@@ -80,7 +80,7 @@ export default function DesertScene({ data, layers, selected, onSelect }) {
 
   return (
     <>
-      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [27, 27, 36], fov: 45 }}>
+      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [16, 36, 46], fov: 45 }}>
         <color attach="background" args={['#e8b98a']} />
         <fog attach="fog" args={['#e8b98a', 60, 125]} />
         <hemisphereLight args={['#ffe3c2', '#8a4a2c', 1.3]} />

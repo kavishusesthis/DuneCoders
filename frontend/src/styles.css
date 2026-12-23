@@ -279,6 +279,10 @@ dt {
   font-weight: 600;
 }
 
+.summary {
+  line-height: 1.45;
+}
+
 .list {
   list-style: none;
   display: grid;

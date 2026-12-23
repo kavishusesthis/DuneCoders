@@ -5,9 +5,9 @@ import DesertScene from './scene/DesertScene'
 import './styles.css'
 
 const SOURCE_TEXT = {
-  demo: 'Demo data',
+  demo: 'Sample model run',
   live: 'Live data',
-  fallback: 'Backend unreachable, showing demo data',
+  fallback: 'Backend unreachable, showing sample run',
 }
 
 export default function App() {

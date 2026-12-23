@@ -7,8 +7,8 @@ import { toWorld } from './terrainMath'
 const GRAINS = 60
 
 export function columnHeight(data, zone) {
-  const maxYield = Math.max(1, ...data.zones.map((z) => z.predicted_yield))
-  return 1.5 + 4 * (zone.predicted_yield / maxYield)
+  const maxYield = Math.max(1, ...data.zones.map((z) => z.predictedYield))
+  return 1.5 + 4 * (zone.predictedYield / maxYield)
 }
 
 // A glowing column. Taller means a higher predicted yield.

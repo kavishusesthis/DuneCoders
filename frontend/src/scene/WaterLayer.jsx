@@ -5,9 +5,9 @@ import * as THREE from 'three'
 import Marker from './Marker'
 import { toWorld } from './terrainMath'
 
-// Domed buildings. Bigger population or demand means a bigger settlement.
+// Domed buildings. Higher demand means a bigger settlement.
 function Settlement({ settlement, maxDemand }) {
-  const scale = 0.75 + 0.5 * (settlement.water_demand / maxDemand)
+  const scale = 0.75 + 0.5 * (settlement.demand / maxDemand)
   const buildings = [
     [0, 0, 1],
     [1.05, 0.35, 0.6],
@@ -32,9 +32,9 @@ function Settlement({ settlement, maxDemand }) {
   )
 }
 
-// A tank whose blue level shows how full it is.
+// A tank whose blue level shows how much of the reserve is left.
 function Facility({ facility }) {
-  const fill = THREE.MathUtils.clamp(facility.reserve / (facility.capacity || 1), 0.05, 1)
+  const fill = THREE.MathUtils.clamp(facility.remaining / (facility.reserve || 1), 0.05, 1)
   return (
     <group>
       <mesh position={[0, fill, 0]}>
@@ -86,16 +86,8 @@ function WaterFlow({ from, to }) {
   )
 }
 
-// If the backend doesn't say which facility serves a settlement, use the nearest.
-function facilityFor(settlement, facilities) {
-  const named = facilities.find((f) => f.id === settlement.facility_id)
-  if (named) return named
-  const distance = (f) => Math.hypot(f.x - settlement.x, f.y - settlement.y)
-  return [...facilities].sort((a, b) => distance(a) - distance(b))[0]
-}
-
 export function Settlements({ data, selectedId, onSelect }) {
-  const maxDemand = Math.max(1, ...data.settlements.map((s) => s.water_demand))
+  const maxDemand = Math.max(1, ...data.settlements.map((s) => s.demand))
   return data.settlements.map((s) => (
     <Marker
       key={s.id}
@@ -109,15 +101,14 @@ export function Settlements({ data, selectedId, onSelect }) {
 }
 
 export function WaterLayer({ data, selectedId, onSelect }) {
-  const flows = useMemo(
-    () =>
-      data.settlements.flatMap((s) => {
-        const facility = facilityFor(s, data.facilities)
-        if (!facility) return []
-        return [{ id: s.id, from: toWorld(data, facility.x, facility.y, 2), to: toWorld(data, s.x, s.y, 1) }]
-      }),
-    [data],
-  )
+  // One flow from the base to each settlement that receives water.
+  const flows = useMemo(() => {
+    const base = data.facilities[0]
+    if (!base) return []
+    return data.settlements
+      .filter((s) => s.allocated > 0)
+      .map((s) => ({ id: s.id, from: toWorld(data, base.x, base.y, 2), to: toWorld(data, s.x, s.y, 1) }))
+  }, [data])
   return (
     <group>
       {data.facilities.map((f) => (

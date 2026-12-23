@@ -49,10 +49,10 @@ export default function Terrain({ data, layers, onClear }) {
       const gy = position.getZ(i) + half
       const level = position.getY(i) / HEIGHT
       const ripple = Math.sin(gx * 5 + Math.sin(gy * 0.9) * 2) * 0.05
-      color.lerpColors(SAND_LOW, SAND_HIGH, THREE.MathUtils.clamp(level * 2 + ripple, 0, 1))
-      color.lerp(ROCK, THREE.MathUtils.smoothstep(level, 0.5, 0.72))
-      if (layers.water) color.lerp(WATER_TINT, influence(data.settlements, gx, gy, 5) * 0.7)
-      if (layers.spice) color.lerp(SPICE_TINT, influence(data.zones, gx, gy, 5) * 0.8)
+      color.lerpColors(SAND_LOW, SAND_HIGH, THREE.MathUtils.clamp(level * 1.3 + ripple, 0, 1))
+      color.lerp(ROCK, THREE.MathUtils.smoothstep(level, 0.72, 0.95))
+      if (layers.water) color.lerp(WATER_TINT, influence(data.settlements, gx, gy, 6) * 0.7)
+      if (layers.spice) color.lerp(SPICE_TINT, influence(data.zones, gx, gy, 6) * 0.8)
       colors.setXYZ(i, color.r, color.g, color.b)
     }
     colors.needsUpdate = true

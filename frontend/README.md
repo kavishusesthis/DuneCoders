@@ -25,44 +25,70 @@ Open the link it prints, usually http://localhost:5173.
 
 The badge at the top shows which data is on screen:
 
-- **Demo data**: no backend address is set
+- **Sample model run**: no backend address is set, so it shows one saved run of the team's models
 - **Live data**: loaded from the backend
-- **Backend unreachable**: the address is set but loading failed, so demo data is shown
+- **Backend unreachable**: the address is set but loading failed, so the saved run is shown
 
 ## What the backend must provide
 
-One endpoint, `GET /api/state`, returning:
+One endpoint, `GET /api/state`, returning the team's existing outputs unchanged:
 
-```json
-{
-  "grid_size": 50,
-  "cells": [{ "x": 0, "y": 0, "elevation": 0.4, "terrain": "dune" }],
-  "settlements": [{ "id": "S1", "name": "North Ridge", "x": 23, "y": 8, "population": 5200,
-                    "water_demand": 520, "water_allocated": 430, "facility_id": "W1" }],
-  "facilities": [{ "id": "W1", "name": "Ridge Reservoir", "x": 21, "y": 15,
-                   "reserve": 1150, "capacity": 1800 }],
-  "spice_zones": [{ "id": "Z1", "x": 36, "y": 7, "predicted_yield": 140, "risk": 0.4, "priority": 1 }],
-  "routes": [{ "id": "R1", "from": "S1", "to": "Z1", "path": [[23, 8], [24, 8]] }]
-}
-```
+| Key | Value |
+|---|---|
+| `grid` | The contents of `data/raw/hero_grid.json` |
+| `water` | The result of `optimize_water_distribution()` |
+| `spice` | The result of `optimize_spice_extraction()` |
+| `routes` | Optional, for A*: `[{ "id": "R1", "path": [[21, 23], [22, 23]] }]`, as `[x, y]` grid cells |
 
-- `cells` needs all 2,500 grid cells. `elevation` and `risk` go from 0 to 1.
-- IDs must be unique across settlements, facilities and zones.
-- `routes` can be left out until A* is done. The Routes switch appears once there is a route.
-- Settlements and zones can include a `recommendation` text. Without it, the frontend writes a simple one.
-
-FastAPI blocks other origins by default, so the backend also needs:
+A working example, run from the main project folder with `uvicorn FILE_NAME:app --port 8000`:
 
 ```python
+import json
+from pathlib import Path
+
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from src.analytics import spice_scenarios, water_scenarios
+from src.optimization.spice_optimizer import optimize_spice_extraction
+
+app = FastAPI()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+GRID = json.loads(Path("data/raw/hero_grid.json").read_text(encoding="utf-8"))
+
+
+@app.get("/api/state")
+def state(seed: int = 42, water_reserve: float = 250000, spice_budget: float = 15):
+    water = water_scenarios.run_scenario_prediction(
+        "S1", seed=seed, total_available_reserves=water_reserve
+    )["optimization"]
+
+    zone_states = []
+    for i, zone_id in enumerate(["E1", "E2", "E3", "E4", "E5"]):
+        result = spice_scenarios.run_scenario_prediction(zone_id, seed=seed + i)
+        zone_states.append({
+            **result["selected_scenario"],
+            "predicted_spice_yield": result["predicted_spice_yield_tonnes_per_day"],
+        })
+    spice = optimize_spice_extraction(zone_states, total_harvest_budget_tonnes=spice_budget)
+
+    return {"grid": GRID, "water": water, "spice": spice, "routes": []}
 ```
+
+The example needs two fixes in the spice code first:
+
+- `optimize_spice_extraction` has to be in `src/optimization/spice_optimizer.py`. It is currently in `tests/unit/test_spice_optimizer.py`.
+- `spice_yield_model.joblib` has to be retrained with scikit-learn 1.10.0, the version the water model was saved with.
+
+The `water_reserve` and `spice_budget` defaults are placeholders for the team to decide.
+
+The heights in `hero_grid.json` are random for each cell, so the frontend smooths them for display. This does not change the data used by the models or A*.
 
 ## Where things are
 
@@ -70,15 +96,16 @@ app.add_middleware(
 |---|---|
 | `src/App.jsx` | Puts the page together and remembers what is selected |
 | `src/api.js` | Loads data. Change field names here if the backend's differ |
-| `src/data/mockData.js` | Demo data |
+| `src/data/mockData.js` | Loads the saved sample run |
+| `src/data/sampleState.json` | One saved run of the team's models |
 | `src/scene/DesertScene.jsx` | Camera, lights and all 3D parts, including routes |
 | `src/scene/Terrain.jsx` | Dunes, rock and the coloured layer areas |
 | `src/scene/WaterLayer.jsx` | Settlements, water tanks and flow lines |
 | `src/scene/SpiceLayer.jsx` | Glowing spice columns |
 | `src/scene/Marker.jsx` | Clicking, hovering and the selection ring |
 | `src/scene/Labels.jsx` | Name tags on the map |
-| `src/scene/terrainMath.js` | Turns grid positions into 3D positions |
+| `src/scene/terrainMath.js` | Smooths the terrain and turns grid positions into 3D positions |
 | `src/components/Dashboard.jsx` | Side panel with totals and lists |
 | `src/components/DetailPanel.jsx` | Details of the selected item |
-| `src/components/helpers.js` | Risk levels and recommendation text |
+| `src/components/helpers.js` | Units, status names and spice advice |
 | `src/styles.css` | All colours and layout |

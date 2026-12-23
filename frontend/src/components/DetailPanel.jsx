@@ -1,26 +1,26 @@
-import { coverage, format, riskLevel, spiceAdvice, waterAdvice } from './helpers'
+import { SPICE_STATUS, WATER_STATUS, litres, percent, spiceAdvice, stormLevel, tonnes } from './helpers'
 
-function describe(data, item) {
+function describe(item) {
   if (item.kind === 'settlement') {
     return {
       type: 'Settlement',
-      advice: waterAdvice(item),
+      advice: item.recommendation,
       facts: [
-        ['Predicted demand', `${format(item.water_demand)} units`],
-        ['Allocated', `${format(item.water_allocated)} units`],
-        ['Demand met', `${Math.round(coverage(item) * 100)}%`],
-        item.population && ['Population', format(item.population)],
+        ['Status', WATER_STATUS[item.status] || item.status],
+        ['Predicted demand', `${litres(item.demand)}/day`],
+        ['Water in stock', litres(item.stock)],
+        ['Delivery', litres(item.allocated)],
+        ['Supply after delivery', `${item.days.toFixed(2)} days`],
       ],
     }
   }
   if (item.kind === 'facility') {
-    const full = item.capacity ? Math.round((item.reserve / item.capacity) * 100) : 0
     return {
-      type: 'Water facility',
+      type: 'Base and water reserve',
       facts: [
-        ['Reserve', `${format(item.reserve)} units`],
-        ['Capacity', `${format(item.capacity)} units`],
-        ['Level', `${full}% full`],
+        ['Reserve', litres(item.reserve)],
+        ['Sent to settlements', litres(item.sent)],
+        ['Left in reserve', litres(item.remaining)],
       ],
     }
   }
@@ -28,15 +28,17 @@ function describe(data, item) {
     type: 'Spice extraction zone',
     advice: spiceAdvice(item),
     facts: [
-      ['Predicted yield', `${format(item.predicted_yield)} units`],
-      ['Risk', `${riskLevel(item.risk)} (${Math.round(item.risk * 100)}%)`],
-      ['Priority', `${item.priority} of ${data.zones.length}`],
+      ['Status', SPICE_STATUS[item.status] || item.status],
+      ['Predicted yield', `${tonnes(item.predictedYield)}/day`],
+      ['Quota', `${tonnes(item.quota)}/day`],
+      ['Storm danger', `${stormLevel(item.storm)} (${percent(item.storm)})`],
+      ['Equipment efficiency', percent(item.efficiency)],
     ],
   }
 }
 
-export default function DetailPanel({ data, item, onClose }) {
-  const { type, advice, facts } = describe(data, item)
+export default function DetailPanel({ item, onClose }) {
+  const { type, advice, facts } = describe(item)
   return (
     <section className={`detail ${item.kind}`} aria-live="polite">
       <button className="close" onClick={onClose} aria-label="Close details">
@@ -45,7 +47,7 @@ export default function DetailPanel({ data, item, onClose }) {
       <p className="detail-type">{type}</p>
       <h2>{item.name}</h2>
       <dl>
-        {[...facts, ['Grid position', `${item.x}, ${item.y}`]].filter(Boolean).map(([name, value]) => (
+        {[...facts, ['Grid position', `${item.x}, ${item.y}`]].map(([name, value]) => (
           <div key={name}>
             <dt>{name}</dt>
             <dd>{value}</dd>
