@@ -1,0 +1,1 @@
+"""Resource distribution optimization package."""
