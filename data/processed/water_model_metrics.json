@@ -1,0 +1,130 @@
+{
+  "model_path": "/home/kavish/dunesday/data/processed/water_demand_rf.joblib",
+  "dataset_path": "/home/kavish/dunesday/data/processed/water_management_dataset.csv",
+  "model_size_bytes": 9877257,
+  "model_size_mb": 9.4197,
+  "algorithm": "RandomForestRegressor",
+  "hyperparameters": {
+    "n_estimators": 150,
+    "max_depth": 16,
+    "min_samples_leaf": 3,
+    "random_state": 42
+  },
+  "split": {
+    "test_size": 0.2,
+    "stratified_by": "settlement_id",
+    "random_state": 42
+  },
+  "train_rows": 8000,
+  "test_rows": 2000,
+  "model_features": [
+    "settlement_id",
+    "avg_elevation",
+    "favourable_terrain_pct",
+    "distance_from_base",
+    "temperature",
+    "wind_speed",
+    "moisture",
+    "solar_irradiance",
+    "sandstorm_intensity",
+    "population",
+    "water_stock",
+    "daily_consumption",
+    "recycling_efficiency",
+    "infrastructure_health"
+  ],
+  "excluded_dataset_columns": [
+    "settlement_name",
+    "grid_x",
+    "grid_y"
+  ],
+  "mae": 5237.5637,
+  "mse": 49305440.1783,
+  "rmse": 7021.7833,
+  "r2": 0.978664,
+  "test_mean_water_demand": 96680.0511,
+  "mae_pct_of_mean": 5.4174,
+  "per_settlement_metrics": {
+    "S1": {
+      "rows": 400,
+      "mean_actual": 106560.86,
+      "mean_predicted": 105826.14,
+      "mae": 5401.9515,
+      "mse": 55393921.052,
+      "rmse": 7442.7093,
+      "r2": 0.979644
+    },
+    "S2": {
+      "rows": 400,
+      "mean_actual": 91275.27,
+      "mean_predicted": 91032.95,
+      "mae": 5020.2633,
+      "mse": 43501448.8674,
+      "rmse": 6595.5628,
+      "r2": 0.977453
+    },
+    "S3": {
+      "rows": 400,
+      "mean_actual": 88113.81,
+      "mean_predicted": 86394.86,
+      "mae": 5080.4913,
+      "mse": 42708641.8641,
+      "rmse": 6535.1849,
+      "r2": 0.978293
+    },
+    "S4": {
+      "rows": 400,
+      "mean_actual": 94386.32,
+      "mean_predicted": 94419.41,
+      "mae": 5011.013,
+      "mse": 44321748.1335,
+      "rmse": 6657.4581,
+      "r2": 0.98022
+    },
+    "S5": {
+      "rows": 400,
+      "mean_actual": 103064.0,
+      "mean_predicted": 104971.87,
+      "mae": 5674.0996,
+      "mse": 60601440.9748,
+      "rmse": 7784.6927,
+      "r2": 0.975258
+    }
+  },
+  "feature_importances": {
+    "daily_consumption": 0.848548,
+    "recycling_efficiency": 0.058596,
+    "infrastructure_health": 0.03641,
+    "temperature": 0.029832,
+    "sandstorm_intensity": 0.013645,
+    "moisture": 0.004939,
+    "solar_irradiance": 0.002678,
+    "wind_speed": 0.002225,
+    "population": 0.001208,
+    "water_stock": 0.00089,
+    "favourable_terrain_pct": 0.000265,
+    "distance_from_base": 0.00026,
+    "avg_elevation": 0.000245,
+    "settlement_id_S2": 0.00012,
+    "settlement_id_S5": 4.4e-05,
+    "settlement_id_S3": 3.4e-05,
+    "settlement_id_S1": 3.3e-05,
+    "settlement_id_S4": 2.9e-05
+  },
+  "aggregated_feature_importances": {
+    "daily_consumption": 0.848548,
+    "recycling_efficiency": 0.058596,
+    "infrastructure_health": 0.03641,
+    "temperature": 0.029832,
+    "sandstorm_intensity": 0.013645,
+    "moisture": 0.004939,
+    "solar_irradiance": 0.002678,
+    "wind_speed": 0.002225,
+    "population": 0.001208,
+    "water_stock": 0.00089,
+    "favourable_terrain_pct": 0.000265,
+    "settlement_id": 0.00026,
+    "distance_from_base": 0.00026,
+    "avg_elevation": 0.000245
+  }
+}

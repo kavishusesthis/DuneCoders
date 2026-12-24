@@ -1,0 +1,35 @@
+# Local references, planning notes & AI/agent files
+docs/WORKFLOW.md
+/reference/
+.agents/
+.agent/
+.gemini/
+.claude/
+AGENTS.md
+CLAUDE.md
+PROMPT*.md
+prompts/
+scratch/
+
+# Python environment & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local runtime, secrets & temp files
+.runtime/
+*.log
+.env
+.env.*
+
+# Editor & OS metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

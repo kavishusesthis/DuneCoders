@@ -1,0 +1,236 @@
+{
+  "contract_version": "1.0.0",
+  "model_path": "/home/kavish/dunesday/data/processed/water_demand_rf.joblib",
+  "target_column": "water_demand",
+  "target_unit": "Liters/day",
+  "model_features": [
+    "settlement_id",
+    "avg_elevation",
+    "favourable_terrain_pct",
+    "distance_from_base",
+    "temperature",
+    "wind_speed",
+    "moisture",
+    "solar_irradiance",
+    "sandstorm_intensity",
+    "population",
+    "water_stock",
+    "daily_consumption",
+    "recycling_efficiency",
+    "infrastructure_health"
+  ],
+  "categorical_features": [
+    "settlement_id"
+  ],
+  "static_grid_features": [
+    "avg_elevation",
+    "favourable_terrain_pct",
+    "distance_from_base"
+  ],
+  "dynamic_scenario_features": [
+    "temperature",
+    "wind_speed",
+    "moisture",
+    "solar_irradiance",
+    "sandstorm_intensity",
+    "population",
+    "water_stock",
+    "daily_consumption",
+    "recycling_efficiency",
+    "infrastructure_health"
+  ],
+  "excluded_dataset_columns": [
+    "settlement_name",
+    "grid_x",
+    "grid_y"
+  ],
+  "features": {
+    "settlement_id": {
+      "type": "string",
+      "unit": "categorical_id",
+      "allowed_values": [
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5"
+      ],
+      "description": "Canonical settlement identifier defined in hero_grid.json."
+    },
+    "avg_elevation": {
+      "type": "float",
+      "unit": "normalized_elevation",
+      "min": 0.0,
+      "max": 1.0,
+      "source": "hero_grid.json",
+      "description": "Mean normalized terrain elevation of the settlement zone."
+    },
+    "favourable_terrain_pct": {
+      "type": "float",
+      "unit": "ratio",
+      "min": 0.7,
+      "max": 1.0,
+      "source": "hero_grid.json",
+      "description": "Fraction of settlement cells with favourable terrain."
+    },
+    "distance_from_base": {
+      "type": "float",
+      "unit": "grid_cells",
+      "min": 0.0,
+      "max": 71.0,
+      "source": "hero_grid.json",
+      "description": "Euclidean grid distance from Arrakeen Command BASE anchor."
+    },
+    "temperature": {
+      "type": "float",
+      "unit": "\u00b0C",
+      "min": 18.0,
+      "max": 54.0,
+      "source": "scenario_input",
+      "description": "Ambient surface air temperature in hyper-arid desert range."
+    },
+    "wind_speed": {
+      "type": "float",
+      "unit": "km/h",
+      "min": 2.0,
+      "max": 75.0,
+      "source": "scenario_input",
+      "description": "Surface desert wind speed."
+    },
+    "moisture": {
+      "type": "float",
+      "unit": "ratio",
+      "min": 0.05,
+      "max": 0.45,
+      "source": "scenario_input",
+      "description": "Relative atmospheric/soil moisture index (0-1)."
+    },
+    "solar_irradiance": {
+      "type": "float",
+      "unit": "W/m\u00b2",
+      "min": 150.0,
+      "max": 1050.0,
+      "source": "scenario_input",
+      "description": "Surface solar irradiance."
+    },
+    "sandstorm_intensity": {
+      "type": "float",
+      "unit": "index",
+      "min": 0.0,
+      "max": 1.0,
+      "source": "scenario_input",
+      "description": "Normalized sandstorm severity index (0-1)."
+    },
+    "population": {
+      "type": "integer",
+      "unit": "people",
+      "min": 350,
+      "max": 2500,
+      "source": "scenario_input",
+      "description": "Active settlement population."
+    },
+    "water_stock": {
+      "type": "float",
+      "unit": "Liters",
+      "min": 5000.0,
+      "max": 250000.0,
+      "source": "scenario_input",
+      "description": "Current stored reservoir water volume."
+    },
+    "daily_consumption": {
+      "type": "float",
+      "unit": "Liters/day",
+      "min": 7000.0,
+      "max": 220000.0,
+      "source": "scenario_input",
+      "description": "Baseline daily civic water consumption (WHO scale)."
+    },
+    "recycling_efficiency": {
+      "type": "float",
+      "unit": "ratio",
+      "min": 0.55,
+      "max": 0.95,
+      "source": "scenario_input",
+      "description": "Stillsuit and atmospheric vapor recovery efficiency (0-1)."
+    },
+    "infrastructure_health": {
+      "type": "float",
+      "unit": "ratio",
+      "min": 0.5,
+      "max": 1.0,
+      "source": "scenario_input",
+      "description": "Cistern and pipeline structural integrity index (0-1)."
+    }
+  },
+  "settlements": {
+    "S1": {
+      "settlement_name": "Habbanya Erg",
+      "grid_x": 44,
+      "grid_y": 39,
+      "avg_elevation": 0.535,
+      "favourable_terrain_pct": 0.8,
+      "distance_from_base": 28.0179
+    },
+    "S2": {
+      "settlement_name": "The Great Flat",
+      "grid_x": 6,
+      "grid_y": 42,
+      "avg_elevation": 0.512,
+      "favourable_terrain_pct": 0.806,
+      "distance_from_base": 24.2074
+    },
+    "S3": {
+      "settlement_name": "The Minor Erg",
+      "grid_x": 5,
+      "grid_y": 7,
+      "avg_elevation": 0.502,
+      "favourable_terrain_pct": 0.708,
+      "distance_from_base": 22.6274
+    },
+    "S4": {
+      "settlement_name": "The Funeral Plain",
+      "grid_x": 41,
+      "grid_y": 4,
+      "avg_elevation": 0.502,
+      "favourable_terrain_pct": 0.808,
+      "distance_from_base": 27.5862
+    },
+    "S5": {
+      "settlement_name": "Imperial Basin",
+      "grid_x": 8,
+      "grid_y": 28,
+      "avg_elevation": 0.517,
+      "favourable_terrain_pct": 0.748,
+      "distance_from_base": 13.9284
+    }
+  },
+  "example_payload": {
+    "settlement_id": "S1",
+    "avg_elevation": 0.535,
+    "favourable_terrain_pct": 0.8,
+    "distance_from_base": 28.0179,
+    "temperature": 39.5,
+    "wind_speed": 22.0,
+    "moisture": 0.21,
+    "solar_irradiance": 710.0,
+    "sandstorm_intensity": 0.25,
+    "population": 1450,
+    "water_stock": 120000.0,
+    "daily_consumption": 95000.0,
+    "recycling_efficiency": 0.78,
+    "infrastructure_health": 0.84
+  },
+  "example_scenario_request": {
+    "settlement_id": "S1",
+    "temperature": 39.5,
+    "wind_speed": 22.0,
+    "moisture": 0.21,
+    "solar_irradiance": 710.0,
+    "sandstorm_intensity": 0.25,
+    "population": 1450,
+    "water_stock": 120000.0,
+    "daily_consumption": 95000.0,
+    "recycling_efficiency": 0.78,
+    "infrastructure_health": 0.84
+  }
+}
