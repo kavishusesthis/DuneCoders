@@ -1,0 +1,37 @@
+const LOCALE = 'en-IN'
+
+export const litres = (value) => `${Math.round(value).toLocaleString(LOCALE)} L`
+export const tonnes = (value) => `${value.toFixed(2)} t`
+export const percent = (value) => `${Math.round(value * 100)}%`
+
+// The water optimizer tries to give every settlement two days of supply.
+export const TARGET_DAYS = 2
+
+export const WATER_STATUS = {
+  critical: 'Critical',
+  warning: 'Below target',
+  stable: 'Stable',
+}
+
+export const SPICE_STATUS = {
+  nominal_dispatch: 'Extract',
+  throttled_by_storm: 'Reduced by storm',
+  capped_at_capacity: 'At full capacity',
+  underutilized: 'Not in use',
+}
+
+export function stormLevel(storm) {
+  if (storm >= 0.7) return 'High'
+  if (storm >= 0.35) return 'Medium'
+  return 'Low'
+}
+
+// The spice optimizer sends numbers but no text, so the sentence is written here.
+export function spiceAdvice(z) {
+  if (z.status === 'throttled_by_storm') {
+    return `Storm danger is high, so output is limited. Extract up to ${tonnes(z.quota)} today.`
+  }
+  if (z.quota === 0) return 'Do not extract here today. Other zones are a better use of the budget.'
+  if (z.priority === 1) return `Best zone today. Send harvesters here first, for ${tonnes(z.quota)}.`
+  return `Extract ${tonnes(z.quota)} today, after the zones ranked above it.`
+}
