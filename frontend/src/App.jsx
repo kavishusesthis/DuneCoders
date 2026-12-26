@@ -4,10 +4,11 @@ import Dashboard from './components/Dashboard'
 import DesertScene from './scene/DesertScene'
 import './styles.css'
 
+const FIRST_SEED = 42
+
 const SOURCE_TEXT = {
-  demo: 'Sample model run',
   live: 'Live data',
-  fallback: 'Backend unreachable, showing sample run',
+  fallback: 'Backend not connected, showing sample run',
 }
 
 export default function App() {
@@ -16,11 +17,17 @@ export default function App() {
   const [tab, setTab] = useState('water')
   const [selectedId, setSelectedId] = useState(null)
 
-  const refresh = useCallback(() => loadState().then(setState), [])
+  const [loading, setLoading] = useState(false)
+
+  const load = useCallback(async (seed) => {
+    setLoading(true)
+    setState(await loadState(seed))
+    setLoading(false)
+  }, [])
 
   useEffect(() => {
-    refresh()
-  }, [refresh])
+    load(FIRST_SEED)
+  }, [load])
 
   const data = state?.data
 
@@ -46,6 +53,10 @@ export default function App() {
     if (isZone) setLayers((current) => ({ ...current, spice: true }))
   }
 
+  // Live: try different conditions. Not connected: try the backend again.
+  const isLive = state.source === 'live'
+  const refresh = () => load(isLive ? Math.floor(Math.random() * 100000) : FIRST_SEED)
+
   const available = data.routes.length > 0 ? ['water', 'spice', 'routes'] : ['water', 'spice']
 
   return (
@@ -53,8 +64,8 @@ export default function App() {
       <header className="topbar">
         <h1>Arrakis Pulse</h1>
         <span className={`badge ${state.source}`}>{SOURCE_TEXT[state.source]}</span>
-        <button className="refresh" onClick={refresh}>
-          Refresh
+        <button className="refresh" onClick={refresh} disabled={loading}>
+          {loading ? 'Loading…' : isLive ? 'New scenario' : 'Try again'}
         </button>
       </header>
 

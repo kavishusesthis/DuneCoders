@@ -85,6 +85,11 @@ ul {
   background: none;
 }
 
+.refresh:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
 .refresh:hover {
   background: #4a3020;
 }

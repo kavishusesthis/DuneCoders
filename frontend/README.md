@@ -13,89 +13,52 @@ npm run dev
 
 Open the link it prints, usually http://localhost:5173.
 
-## Connect the backend
+## Run it with the backend
 
-1. Make a file called `.env` in this folder, containing:
+Open a second terminal in the main project folder (the one with `requirements.txt`). The first time:
 
-   ```
-   VITE_API_URL=http://localhost:8000
-   ```
+```bash
+python -m venv .venv
+.venv\Scripts\activate          # on Mac or Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-2. Restart `npm run dev`.
+Then start the backend, and refresh the page:
+
+```bash
+python -m uvicorn src.api.main:app --port 8000
+```
+
+Next time, only the `activate` and `uvicorn` lines are needed.
 
 The badge at the top shows which data is on screen:
 
-- **Sample model run**: no backend address is set, so it shows one saved run of the team's models
-- **Live data**: loaded from the backend
-- **Backend unreachable**: the address is set but loading failed, so the saved run is shown
+- **Live data**: from the backend. **New scenario** loads different weather and supply conditions.
+- **Backend not connected**: shows one saved run of the team's models. **Try again** reconnects.
 
-## What the backend must provide
+## Backend endpoints used
 
-One endpoint, `GET /api/state`, returning the team's existing outputs unchanged:
-
-| Key | Value |
+| Endpoint | Used for |
 |---|---|
-| `grid` | The contents of `data/raw/hero_grid.json` |
-| `water` | The result of `optimize_water_distribution()` |
-| `spice` | The result of `optimize_spice_extraction()` |
-| `routes` | Optional, for A*: `[{ "id": "R1", "path": [[21, 23], [22, 23]] }]`, as `[x, y]` grid cells |
+| `GET /api/grid` | Terrain, names and positions |
+| `POST /api/simulate/water` | Demand prediction and water distribution for all settlements |
+| `POST /api/simulate/spice` | Yield prediction, once for each zone |
+| `POST /api/optimize/spice` | Spice quotas for all zones |
 
-A working example, run from the main project folder with `uvicorn FILE_NAME:app --port 8000`:
+The water reserve (250,000 L) and spice budget (15 t) are set at the top of `src/api.js`.
 
-```python
-import json
-from pathlib import Path
+A* routes are ready to draw but no endpoint provides them yet. The map expects
+`routes: [{ "id": "R1", "path": [[21, 23], [22, 23]] }]`, as `[x, y]` grid cells.
 
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
-
-from src.analytics import spice_scenarios, water_scenarios
-from src.optimization.spice_optimizer import optimize_spice_extraction
-
-app = FastAPI()
-app.add_middleware(
-    CORSMiddleware,
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-GRID = json.loads(Path("data/raw/hero_grid.json").read_text(encoding="utf-8"))
-
-
-@app.get("/api/state")
-def state(seed: int = 42, water_reserve: float = 250000, spice_budget: float = 15):
-    water = water_scenarios.run_scenario_prediction(
-        "S1", seed=seed, total_available_reserves=water_reserve
-    )["optimization"]
-
-    zone_states = []
-    for i, zone_id in enumerate(["E1", "E2", "E3", "E4", "E5"]):
-        result = spice_scenarios.run_scenario_prediction(zone_id, seed=seed + i)
-        zone_states.append({
-            **result["selected_scenario"],
-            "predicted_spice_yield": result["predicted_spice_yield_tonnes_per_day"],
-        })
-    spice = optimize_spice_extraction(zone_states, total_harvest_budget_tonnes=spice_budget)
-
-    return {"grid": GRID, "water": water, "spice": spice, "routes": []}
-```
-
-The example needs two fixes in the spice code first:
-
-- `optimize_spice_extraction` has to be in `src/optimization/spice_optimizer.py`. It is currently in `tests/unit/test_spice_optimizer.py`.
-- `spice_yield_model.joblib` has to be retrained with scikit-learn 1.10.0, the version the water model was saved with.
-
-The `water_reserve` and `spice_budget` defaults are placeholders for the team to decide.
-
-The heights in `hero_grid.json` are random for each cell, so the frontend smooths them for display. This does not change the data used by the models or A*.
+The heights in `hero_grid.json` are random for each cell, so the frontend smooths them for display.
+This does not change the data used by the models.
 
 ## Where things are
 
 | File | What it does |
 |---|---|
 | `src/App.jsx` | Puts the page together and remembers what is selected |
-| `src/api.js` | Loads data. Change field names here if the backend's differ |
+| `src/api.js` | Calls the backend and prepares the data. Also holds the water and spice settings |
 | `src/data/mockData.js` | Loads the saved sample run |
 | `src/data/sampleState.json` | One saved run of the team's models |
 | `src/scene/DesertScene.jsx` | Camera, lights and all 3D parts, including routes |
