@@ -5,22 +5,18 @@ import * as THREE from 'three'
 import { groundHeight } from './terrainMath'
 
 export const START_VIEW = [16, 38, 48]
-const MOUSE = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }
-const TOUCH = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }
-const CLOSE_UP = 24 // how near the camera flies to something that was clicked
 
-// Moves like a game map: drag to move, right-drag to turn, scroll to zoom towards the pointer.
+// Drag to turn, right-drag to move, scroll to zoom. Selecting something glides over to it.
 export default function CameraControls({ data, target, resetCount }) {
   const controls = useRef()
   const camera = useThree((state) => state.camera)
   const flight = useRef(null)
 
-  // Fly to whatever was selected, keeping the current viewing angle.
+  // Glide to whatever was selected, keeping the same angle and distance.
   useEffect(() => {
     if (!target || !controls.current) return
     const goal = new THREE.Vector3(...target)
     const offset = camera.position.clone().sub(controls.current.target)
-    offset.setLength(Math.min(offset.length(), CLOSE_UP))
     flight.current = { goal, position: goal.clone().add(offset) }
   }, [target, camera])
 
@@ -29,7 +25,7 @@ export default function CameraControls({ data, target, resetCount }) {
     flight.current = { goal: new THREE.Vector3(), position: new THREE.Vector3(...START_VIEW) }
   }, [resetCount])
 
-  // Stop flying as soon as the user moves the map.
+  // Stop gliding as soon as the user moves the map.
   const stop = useCallback(() => {
     flight.current = null
   }, [])
@@ -39,7 +35,7 @@ export default function CameraControls({ data, target, resetCount }) {
     if (!map) return
     if (flight.current) {
       const { goal, position } = flight.current
-      const step = 1 - Math.exp(-3.5 * Math.min(delta, 0.1))
+      const step = 1 - Math.exp(-4 * Math.min(delta, 0.1))
       map.target.lerp(goal, step)
       camera.position.lerp(position, step)
       if (camera.position.distanceTo(position) < 0.05) flight.current = null
@@ -61,12 +57,9 @@ export default function CameraControls({ data, target, resetCount }) {
     <OrbitControls
       ref={controls}
       makeDefault
-      mouseButtons={MOUSE}
-      touches={TOUCH}
-      screenSpacePanning={false}
-      zoomToCursor
-      minDistance={9}
-      maxDistance={72}
+      enableDamping
+      minDistance={10}
+      maxDistance={75}
       maxPolarAngle={1.32}
       onStart={stop}
     />

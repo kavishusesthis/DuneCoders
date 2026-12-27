@@ -174,7 +174,7 @@ export default function App() {
         </div>
         <div className="view-help">
           <button onClick={showWholeMap}>Whole map</button>
-          <span>Drag to move, right-drag to turn, scroll to zoom</span>
+          <span>Drag to turn, right-drag to move, scroll to zoom</span>
         </div>
         {layers.storm && (
           <div className="storm-key" aria-label="Storm map colours">
