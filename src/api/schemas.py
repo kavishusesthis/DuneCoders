@@ -8,6 +8,21 @@ ExtractionZoneId = Literal["E1", "E2", "E3", "E4", "E5"]
 
 
 # ---------------------------------------------------------------------------
+# Sensors
+# ---------------------------------------------------------------------------
+class SensorNode(BaseModel):
+    sensor_id: str
+    zone_id: str | None = None
+    zone_name: str
+    x: int
+    y: int
+    row: int
+    col: int
+    sensor_type: str
+    optional_channels: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
 # Predictions (Direct ML Models)
 # ---------------------------------------------------------------------------
 class WaterPredictionRequest(BaseModel):
