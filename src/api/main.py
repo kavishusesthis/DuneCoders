@@ -10,6 +10,7 @@ import pandas as pd
 from src.analytics.spice_scenarios import DEFAULT_SCENARIOS_CSV as SPICE_SCENARIOS_CSV
 from src.analytics.water_scenarios import DEFAULT_SCENARIOS_CSV as WATER_SCENARIOS_CSV
 from src.api.schemas import (
+    EnvironmentScenarioRequest,
     SensorNode,
     SpiceOptimizeRequest,
     SpicePredictionRequest,
@@ -115,13 +116,21 @@ def predict_spice(payload: SpicePredictionRequest) -> SpicePredictionResponse:
 @app.post("/api/optimize/water")
 def optimize_water(payload: WaterOptimizeRequest) -> dict[str, Any]:
     try:
-        return optimize_water_distribution(
+        result = optimize_water_distribution(
             settlement_states=[s.model_dump() for s in payload.settlement_states],
             total_available_reserves=payload.total_available_reserves,
             target_buffer_days=payload.target_buffer_days,
             reserve_buffer_pct=payload.reserve_buffer_pct,
             allow_emergency_drawdown=payload.allow_emergency_drawdown,
         )
+        status = result["summary"]["overall_status"]
+        result["summary"]["is_error"] = status == "critical_shortage"
+        result["summary"]["status_note"] = (
+            "Buffer constrained is a valid non-error state when immediate 1-day demand is met."
+            if status == "buffer_constrained"
+            else None
+        )
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -184,6 +193,20 @@ def simulate_spice(payload: SpiceSimulateRequest) -> dict[str, Any]:
         return state.simulate_spice(
             zone_id=payload.zone_id,
             scenario_id=payload.scenario_id,
+            seed=payload.seed,
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/environment/scenario")
+def simulate_environment(payload: EnvironmentScenarioRequest) -> dict[str, Any]:
+    try:
+        return state.simulate_environment(
+            scenario_label=payload.scenario_label,
+            total_available_reserves=payload.total_available_reserves,
+            total_harvest_budget_tonnes=payload.total_harvest_budget_tonnes,
+            storm_throttle_threshold=payload.storm_throttle_threshold,
             seed=payload.seed,
         )
     except (ValueError, FileNotFoundError) as exc:
