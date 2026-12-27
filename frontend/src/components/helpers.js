@@ -41,12 +41,5 @@ export function spiceAdvice(z) {
 export const VISIBILITY = { Low: 'Clear', Medium: 'Reduced', High: 'Poor' }
 export const STORM_STATUS = { Low: 'Calm', Medium: 'Storm building', High: 'Active storm' }
 
-const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
-// `heading` is an angle on the grid, where x goes east and y goes south.
-export function compass(heading) {
-  const degrees = (heading * 180) / Math.PI + 90
-  return COMPASS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]
-}
-
 const ORDER = ['Low', 'Medium', 'High']
 export const worst = (...levels) => ORDER[Math.max(...levels.map((level) => ORDER.indexOf(level)))] || 'Low'

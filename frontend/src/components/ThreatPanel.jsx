@@ -1,4 +1,4 @@
-import { STORM_STATUS, VISIBILITY, compass, percent, stormLevel, worst } from './helpers'
+import { STORM_STATUS, VISIBILITY, percent, stormLevel, worst } from './helpers'
 import { Bar } from './Bar'
 
 function Facts({ rows }) {
@@ -14,13 +14,60 @@ function Facts({ rows }) {
   )
 }
 
-export default function ThreatPanel({ data, example, onExample, selectedId, onSelect }) {
-  const { weather, sandworm } = data
+function Sandworm({ frame, source, playing, onPlay }) {
+  if (!frame) return <p className="row-note">Loading sandworm data…</p>
+  const { worm } = frame
+  return (
+    <>
+      {source === 'saved' && (
+        <p className="example-note">Saved run of the sandworm model. The backend does not send live sandworm data yet.</p>
+      )}
+      {frame.alerts.slice(0, 3).map((text) => (
+        <p key={text.split(' of ')[1] || text} className="alert">
+          {text}
+        </p>
+      ))}
+      <Facts
+        rows={[
+          ['Status', worm ? 'Activity detected' : 'No activity'],
+          ['Activity probability', percent(frame.probability)],
+          ...(worm
+            ? [
+                ['Highest sensor risk', frame.risk],
+                ['Estimated location', `${worm.x.toFixed(1)}, ${worm.y.toFixed(1)}`],
+                ['Moving', worm.direction || 'Measuring'],
+                ['Speed', worm.speed === null ? 'Measuring' : `${worm.speed.toFixed(2)} cells/s`],
+                ...(worm.next ? [['Predicted next', `${worm.next.x.toFixed(1)}, ${worm.next.y.toFixed(1)}`]] : []),
+              ]
+            : []),
+          ['Event time', `${frame.time.toFixed(0)} s`],
+        ]}
+      />
+      {frame.zones.length > 0 && (
+        <>
+          <h4>Distance to spice zones</h4>
+          <Facts
+            rows={frame.zones.map((z) => [
+              z.name,
+              `${z.distance.toFixed(0)} cells, ${z.risk.toLowerCase()}${z.risk === 'Safe' ? '' : ' risk'}`,
+            ])}
+          />
+        </>
+      )}
+      <button className="plain-button" onClick={onPlay}>
+        {playing ? 'Pause sandworm' : 'Play sandworm'}
+      </button>
+    </>
+  )
+}
+
+export default function ThreatPanel({ data, sandworm, selectedId, onSelect }) {
+  const { weather } = data
   const storm = stormLevel(weather.storm)
   const zones = [...data.zones].sort((a, b) => b.storm - a.storm)
   const highZones = zones.filter((z) => stormLevel(z.storm) === 'High')
-  // An example must not change the real threat level.
-  const overall = sandworm && !example ? worst(storm, sandworm.risk) : storm
+  // The sandworm counts by how close it is to a spice zone, not by the loudest sensor.
+  const overall = worst(storm, ...(sandworm.frame?.zones || []).map((z) => z.risk))
 
   return (
     <div className="threats">
@@ -60,35 +107,7 @@ export default function ThreatPanel({ data, example, onExample, selectedId, onSe
       </ul>
 
       <h3>Sandworm</h3>
-      {example && (
-        <p className="example-note">Example only. These values are made up to show the display. They are not a prediction.</p>
-      )}
-      {sandworm ? (
-        <>
-          {sandworm.alerts.map((text) => (
-            <p key={text} className="alert">
-              {text}
-            </p>
-          ))}
-          <Facts
-            rows={[
-              ['Activity probability', percent(sandworm.probability)],
-              ['Risk level', sandworm.risk],
-              ['Estimated location', `${sandworm.x.toFixed(0)}, ${sandworm.y.toFixed(0)}`],
-              ['Moving towards', compass(sandworm.heading)],
-              ...(sandworm.speed === null ? [] : [['Speed', `${sandworm.speed.toFixed(1)} cells/min`]]),
-              ...(sandworm.next ? [['Predicted next', `${sandworm.next.x.toFixed(0)}, ${sandworm.next.y.toFixed(0)}`]] : []),
-            ]}
-          />
-        </>
-      ) : (
-        <p className="row-note">No sandworm data from the backend.</p>
-      )}
-      {(example || !sandworm) && (
-        <button className="plain-button" onClick={onExample}>
-          {example ? 'Hide example' : 'Show example'}
-        </button>
-      )}
+      <Sandworm {...sandworm} />
     </div>
   )
 }

@@ -13,7 +13,6 @@ const NOMINAL = {
   sunPower: 3,
   sandLow: '#b96a35',
   sandHigh: '#eab873',
-  ground: '#c98048',
   cracks: 0,
   shimmer: 0,
 }
@@ -27,7 +26,6 @@ const LOOKS = {
     sunPower: 4,
     sandLow: '#cb6a26',
     sandHigh: '#fbc061',
-    ground: '#dc8a3c',
     shimmer: 1,
   },
   sandstorm: {
@@ -37,7 +35,6 @@ const LOOKS = {
     sunPower: 1.9,
     sandLow: '#a9642f',
     sandHigh: '#d9a262',
-    ground: '#b67842',
   },
   dry_conditions: {
     ...NOMINAL,
@@ -45,7 +42,6 @@ const LOOKS = {
     sun: '#fff0da',
     sandLow: '#a58565',
     sandHigh: '#dac4a2',
-    ground: '#b99a78',
     cracks: 1,
   },
   high_efficiency: { ...NOMINAL, sky: '#ecd0b0', sun: '#fff0d6', sunPower: 3.4 },

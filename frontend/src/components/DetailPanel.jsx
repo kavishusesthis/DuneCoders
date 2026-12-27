@@ -29,7 +29,7 @@ function describe(item) {
       type: `${item.type[0].toUpperCase()}${item.type.slice(1)} sensor`,
       facts: [
         ['Near', item.near],
-        ['Reading', item.reading === null ? 'No data yet' : item.reading.toFixed(2)],
+        ['Signal', item.reading === undefined ? 'No data' : `${Math.round(item.reading * 100)}% of maximum`],
       ],
     }
   }

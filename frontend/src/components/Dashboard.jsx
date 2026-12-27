@@ -51,7 +51,7 @@ function SpiceList({ zones, selectedId, onSelect }) {
   )
 }
 
-export default function Dashboard({ data, tab, onTab, selected, onSelect, example, onExample }) {
+export default function Dashboard({ data, tab, onTab, selected, onSelect, sandworm }) {
   const demand = data.settlements.reduce((sum, s) => sum + s.demand, 0)
   const remaining = data.facilities.reduce((sum, f) => sum + f.remaining, 0)
   const totalYield = data.zones.reduce((sum, z) => sum + z.predictedYield, 0)
@@ -91,8 +91,7 @@ export default function Dashboard({ data, tab, onTab, selected, onSelect, exampl
       {tab === 'threats' && (
         <ThreatPanel
           data={data}
-          example={example}
-          onExample={onExample}
+          sandworm={sandworm}
           selectedId={selected?.id}
           onSelect={onSelect}
         />

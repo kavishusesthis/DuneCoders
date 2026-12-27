@@ -25,7 +25,7 @@ function Waves({ reading }) {
   ))
 }
 
-export default function SensorLayer({ data, selectedId, onSelect }) {
+export default function SensorLayer({ data, readings, selectedId, onSelect }) {
   return data.sensors.map((s) => (
     <group key={s.id}>
       <Marker position={toWorld(data, s.x, s.y)} selected={selectedId === s.id} onSelect={() => onSelect(s.id)}>
@@ -38,9 +38,9 @@ export default function SensorLayer({ data, selectedId, onSelect }) {
           <meshStandardMaterial color="#b8f36b" emissive="#6fae1f" emissiveIntensity={0.8} />
         </mesh>
       </Marker>
-      {s.reading > ACTIVE && (
+      {readings[s.id] > ACTIVE && (
         <group position={toWorld(data, s.x, s.y)}>
-          <Waves reading={Math.min(1, s.reading)} />
+          <Waves reading={readings[s.id]} />
         </group>
       )}
     </group>

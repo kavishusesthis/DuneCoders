@@ -1,4 +1,4 @@
-import { createMockState } from './data/mockData'
+import { createMockState, savedSandworm } from './data/mockData'
 import { buildStormField } from './scene/stormField'
 import { smoothElevation } from './scene/terrainMath'
 
@@ -9,6 +9,7 @@ const API_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replac
 const WATER_RESERVE = 250000
 const SPICE_BUDGET = 15
 const STORM_LIMIT = 0.7
+const WORM_SEED_SHIFT = 4 // makes the first sandworm run one that crosses the middle of the map
 
 const number = (value, fallback = 0) => {
   const n = Number(value)
@@ -47,32 +48,60 @@ function readWeather(env) {
   }
 }
 
-function readSandworm(raw) {
-  // No position means nothing to draw, for example when no activity was detected.
-  if (!raw?.position) return null
-  const here = cell(raw.position)
-  const next = cell(raw.predicted_next)
-  const trail = cellList(raw.trail)
-  const before = trail.at(-1)
-  const [from, to] = next ? [here, next] : before ? [before, here] : [here, here]
-  return {
-    ...here,
-    next,
-    trail,
-    heading: Math.atan2(to.y - from.y, to.x - from.x),
-    probability: number(raw.probability),
-    risk: raw.risk_level || 'Medium',
-    speed: raw.speed_cells_per_min === undefined ? null : number(raw.speed_cells_per_min),
-    dangerRadius: number(raw.danger_radius, 5),
-    alerts: (raw.alerts || []).map((a) => (typeof a === 'string' ? a : a.message)),
-  }
+const SIGNAL_FULL = 60 // a sensor signal this strong counts as the maximum
+const riskWord = (level) => String(level || '').replace(' Risk', '')
+
+// Turns a replayed sandworm event into frames, one for each moment in time.
+function readSandworm(raw, source) {
+  const trail = []
+  const frames = raw.frames.map((f) => {
+    const here = f.activity_detected ? cell(f.estimated_location) : null
+    const readings = Object.fromEntries(
+      (f.sensors || []).map((s) => [s.sensor_id, Math.min(1, number(s.signal_strength) / SIGNAL_FULL)]),
+    )
+    const frame = {
+      time: number(f.time_s),
+      probability: number(f.activity_probability),
+      risk: riskWord(f.risk_level),
+      readings,
+      alerts: f.safety_alerts || [],
+      zones: (f.extraction_zone_risks || []).map((z) => ({
+        id: z.zone_id,
+        name: z.zone_name,
+        distance: number(z.min_distance),
+        risk: riskWord(z.risk_level),
+        approaching: z.approaching === true,
+      })),
+      worm: null,
+    }
+    if (here) {
+      const next = cell(f.predicted_next_location)
+      const before = trail.at(-1)
+      const from = before || here
+      const to = before ? here : next || here
+      frame.worm = {
+        ...here,
+        next,
+        trail: [...trail],
+        risk: frame.risk,
+        heading: Math.atan2(to.y - from.y, to.x - from.x),
+        // The first moment has no earlier position to measure a speed from.
+        speed: before ? number(f.movement?.speed) : null,
+        direction: before ? f.movement?.direction_label : null,
+        cells: cellList(f.affected_grid_cells),
+      }
+      trail.push(here)
+    }
+    return frame
+  })
+  return { source, eventId: raw.event_id, frames }
 }
 
 // Turns the backend responses into what the map and dashboard use.
 // If the backend renames a field, this is the only place to change.
 //   raw.grid, raw.sensors       = GET /api/grid and GET /api/sensors
+//   raw.routes                  = A* routes, not in the backend yet, see README.md
 //   everything else             = POST /api/environment/scenario
-//   raw.sandworm and raw.routes = not in the backend yet, see README.md
 export function normalise(raw) {
   const water = raw?.optimization?.water ?? raw?.water
   const spice = raw?.optimization?.spice ?? raw?.spice
@@ -131,7 +160,6 @@ export function normalise(raw) {
 
   const measured = [...settlements, ...zones].filter((p) => p.weather)
   const overall = raw.global_environment || {}
-  const readings = raw.sandworm?.sensor_readings || {}
 
   return {
     size,
@@ -157,9 +185,7 @@ export function normalise(raw) {
       near: s.zone_name,
       type: s.sensor_type,
       ...cell(s),
-      reading: readings[s.sensor_id] === undefined ? null : number(readings[s.sensor_id]),
     })),
-    sandworm: readSandworm(raw.sandworm),
     routes: (raw.routes || [])
       .map((r) => ({ id: r.id, path: cellList(r.path), blocked: cellList(r.blocked_cells) }))
       .filter((r) => r.path.length > 1),
@@ -206,5 +232,15 @@ export async function loadState(scenario, seed) {
   } catch (error) {
     console.warn('Showing a saved model run, because live data could not be loaded:', error)
     return { raw: createMockState(scenario), source: 'fallback' }
+  }
+}
+
+// Loaded separately, so the map does not have to wait for it.
+export async function loadSandworm(seed) {
+  try {
+    return readSandworm(await request(`/api/simulate/sandworm?seed=${seed + WORM_SEED_SHIFT}`), 'live')
+  } catch (error) {
+    console.warn('Showing a saved sandworm run, because the backend did not send one:', error)
+    return readSandworm(savedSandworm, 'saved')
   }
 }

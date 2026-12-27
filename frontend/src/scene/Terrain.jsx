@@ -1,9 +1,47 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { HEIGHT, heightAt } from './terrainMath'
+import { HEIGHT, groundHeight, outsideBy } from './terrainMath'
 import { stormAt } from './stormField'
 
-const DETAIL = 4 // triangles per grid cell, along each side
+const DETAIL = 4 // points per grid cell on the map
+const HORIZON = 210 // how far the desert continues, from the centre
+
+// Positions along one side: close together on the map, further apart towards the horizon.
+function spacing(size) {
+  const half = (size - 1) / 2
+  const line = Array.from({ length: (size - 1) * DETAIL + 1 }, (_, i) => -half + i / DETAIL)
+  const outer = []
+  for (let at = half, gap = 0.3; at < HORIZON; gap = Math.min(4, gap * 1.12)) {
+    at += gap
+    outer.push(at)
+  }
+  return [...outer.map((v) => -v).reverse(), ...line, ...outer]
+}
+
+// One continuous sheet of sand, so there is no visible edge around the map.
+function buildGeometry(data) {
+  const line = spacing(data.size)
+  const count = line.length
+  const half = (data.size - 1) / 2
+  const positions = new Float32Array(count * count * 3)
+  const index = new Uint32Array((count - 1) * (count - 1) * 6)
+  let n = 0
+  line.forEach((z, row) =>
+    line.forEach((x, col) => {
+      positions.set([x, groundHeight(data, x + half, z + half), z], (row * count + col) * 3)
+      if (row === count - 1 || col === count - 1) return
+      const a = row * count + col
+      index.set([a, a + count, a + 1, a + 1, a + count, a + count + 1], n)
+      n += 6
+    }),
+  )
+  const geometry = new THREE.BufferGeometry()
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+  geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(positions.length), 3))
+  geometry.setIndex(new THREE.BufferAttribute(index, 1))
+  geometry.computeVertexNormals()
+  return geometry
+}
 
 const ROCK = new THREE.Color('#7a4a38')
 const WATER_TINT = new THREE.Color('#2f8fa8')
@@ -65,6 +103,9 @@ export default function Terrain({ data, layers, look, onClear }) {
           `#include <color_fragment>
           if (uCracks > 0.0) {
             float line = 1.0 - smoothstep(0.02, 0.1, crackDistance(vGround * 0.75));
+            // Far away, the lines are thinner than a pixel and would flicker.
+            vec2 pixel = fwidth(vGround);
+            line *= 1.0 - smoothstep(0.1, 0.45, max(pixel.x, pixel.y));
             diffuseColor.rgb *= 1.0 - 0.5 * line * uCracks;
           }`,
         )
@@ -73,20 +114,8 @@ export default function Terrain({ data, layers, look, onClear }) {
   )
 
   // The shape only changes when the grid changes.
-  const geometry = useMemo(() => {
-    const segments = (data.size - 1) * DETAIL
-    const geo = new THREE.PlaneGeometry(data.size - 1, data.size - 1, segments, segments)
-    geo.rotateX(-Math.PI / 2)
-    const position = geo.attributes.position
-    const half = (data.size - 1) / 2
-    for (let i = 0; i < position.count; i++) {
-      position.setY(i, heightAt(data, position.getX(i) + half, position.getZ(i) + half))
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(position.count * 3), 3))
-    geo.computeVertexNormals()
-    return geo
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.elevation, data.size])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const geometry = useMemo(() => buildGeometry(data), [data.elevation, data.size])
 
   useEffect(() => () => geometry.dispose(), [geometry])
 
@@ -108,7 +137,8 @@ export default function Terrain({ data, layers, look, onClear }) {
       color.lerp(ROCK, THREE.MathUtils.smoothstep(level, 0.72, 0.95))
       if (layers.storm) {
         stormColor(tint, stormAt(data, gx, gy))
-        color.lerp(tint, 0.72)
+        // There is no storm data outside the map, so the colour fades out there.
+        color.lerp(tint, 0.72 * Math.max(0, 1 - outsideBy(data, gx, gy) / 5))
       } else {
         if (layers.water) color.lerp(WATER_TINT, influence(data.settlements, gx, gy, 6) * 0.7)
         if (layers.spice) color.lerp(SPICE_TINT, influence(data.zones, gx, gy, 6) * 0.8)

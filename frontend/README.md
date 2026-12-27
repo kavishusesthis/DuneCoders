@@ -43,6 +43,7 @@ The badge at the top shows which data is on screen:
 | `GET /api/grid` | Terrain, names and positions |
 | `GET /api/sensors` | Vibration sensor positions |
 | `POST /api/environment/scenario` | Weather, storm intensity, predictions and both optimizers |
+| `GET /api/simulate/sandworm` | Sandworm detection, location, movement and alerts |
 
 The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set at the top of `src/api.js`.
 
@@ -52,40 +53,34 @@ The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set
 - The backend gives storm values for ten places. The storm map estimates the cells between them.
 - Lighting, sand colour, heat shimmer and ground cracks are a fixed look for each scenario (`src/scene/looks.js`).
 - "Visibility" is our own wording for the storm level. It is not a separate prediction.
+- The desert around the 50 × 50 map is scenery. It has no data behind it.
 - The heights in `hero_grid.json` are random for each cell, so the frontend smooths them for display.
 
-## Sandworm and A* routes
+- Wind directions say where the wind comes from. North is towards high `y`, as in the sensor names.
+- The sandworm glides between estimated positions. The positions themselves come from the model and tracker.
 
-The visuals are ready, but the backend does not send this data yet. **Threats > Show example** displays
-hand-made values from `src/data/exampleThreat.js`, clearly marked as an example.
+## Sandworm
 
-To switch on the real thing, add these two keys to the `POST /api/environment/scenario` response.
-Nothing in the frontend needs to change.
+`GET /api/simulate/sandworm?seed=42` returns one event as a list of moments, each being the result of
+`predict_sandworm_status()`. The map plays them one after another. If the endpoint is missing, the app
+plays a saved run of the same model (`src/data/sampleSandworm.json`) and says so on screen.
+
+The endpoint only uses events that were held out when the model was trained.
+The sandworm does not depend on the chosen weather scenario.
+
+## A* routes
+
+The map can draw routes, but the backend does not send any yet. To switch them on, add this to the
+`POST /api/environment/scenario` response:
 
 ```json
-{
-  "sandworm": {
-    "probability": 0.82,
-    "risk_level": "High",
-    "position": { "row": 26, "col": 39 },
-    "trail": [{ "row": 28, "col": 35 }, { "row": 27, "col": 37 }],
-    "predicted_next": { "row": 25, "col": 42 },
-    "speed_cells_per_min": 2.1,
-    "danger_radius": 6,
-    "sensor_readings": { "VS09": 0.86, "VS18": 0.52 },
-    "alerts": ["Hagga Basin: sandworm nearby. Stop extraction."]
-  },
-  "routes": [
-    { "id": "BASE-E3", "path": [[21, 23], [22, 22]], "blocked_cells": [[39, 26]] }
-  ]
-}
+"routes": [
+  { "id": "BASE-E3", "path": [[21, 23], [22, 22]], "blocked_cells": [[39, 26]] }
+]
 ```
 
-- Cells can be `{ "row", "col" }`, `{ "x", "y" }` or `[x, y]`. `x` is the column and `y` is the row.
-- `trail` goes from oldest to newest. `sensor_readings` go from 0 to 1.
-- Leave out `sandworm`, or its `position`, when there is no activity.
+- Cells can be `[x, y]`, `{ "x", "y" }` or `{ "row", "col" }`. `x` is the column and `y` is the row.
 - The first route is drawn as the chosen one, and any others as alternatives.
-- If spice allocations include `operating_hours`, the zone details show it.
 
 ## Where things are
 
@@ -93,9 +88,9 @@ Nothing in the frontend needs to change.
 |---|---|
 | `src/App.jsx` | Puts the page together and remembers the scenario, layers and selection |
 | `src/api.js` | Calls the backend and prepares the data. Also holds the water, spice and storm settings |
-| `src/data/mockData.js`, `sampleState.json` | Saved runs shown without a backend |
-| `src/data/exampleThreat.js` | Example sandworm and route |
+| `src/data/` | Saved model runs shown without a backend |
 | `src/scene/DesertScene.jsx` | Camera and all 3D parts |
+| `src/scene/CameraControls.jsx` | Moving, turning and zooming the map, and flying to what is clicked |
 | `src/scene/looks.js` | The list of scenarios and how each one looks |
 | `src/scene/Atmosphere.jsx` | Sky, sun and haze |
 | `src/scene/Dust.jsx` | Moving dust and dust clouds |

@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { windVector } from './stormField'
 
-const SPAN = 62 // width of the dusty area, a little wider than the map
+const SPAN = 120 // width of the dusty area, wider than the map
 
 const vertexShader = `
   uniform sampler2D uField;
@@ -109,8 +109,8 @@ function Particles({ data, count, size, opacity, color }) {
 export default function Dust({ data }) {
   return (
     <>
-      <Particles data={data} count={5000} size={0.24} opacity={0.9} color="#ffe2b0" />
-      <Particles data={data} count={260} size={11} opacity={0.2} color="#d9a468" />
+      <Particles data={data} count={14000} size={0.24} opacity={0.9} color="#ffe2b0" />
+      <Particles data={data} count={620} size={11} opacity={0.2} color="#d9a468" />
     </>
   )
 }

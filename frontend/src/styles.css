@@ -253,6 +253,36 @@ ul {
   background: var(--key);
 }
 
+.view-help {
+  position: absolute;
+  left: 16px;
+  bottom: 78px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: #fff6e8;
+}
+
+.view-help button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--paper);
+  background: var(--ink);
+}
+
+.view-help button:hover {
+  background: #4a3020;
+}
+
+.view-help span {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: rgb(43 26 18 / 72%);
+}
+
 /* Threats */
 .threats {
   display: grid;
@@ -262,6 +292,11 @@ ul {
 .threats h3 {
   margin: 8px 0 0;
   font-size: 17px;
+}
+
+.threats h4 {
+  margin: 4px 0 0;
+  font-size: 15px;
 }
 
 .threat-level {
@@ -525,6 +560,11 @@ dt {
 
   .topbar {
     padding: 10px 14px;
+  }
+
+  /* Dragging works by touch here, so the mouse hint is not needed. */
+  .view-help span {
+    display: none;
   }
 
   .scenario-buttons button {

@@ -24,8 +24,8 @@ export function stormAt(data, gx, gy) {
 }
 
 // Wind directions say where the wind comes FROM (0 = north, 90 = east), as in weather reports.
-// North is the top of the grid (y = 0). Returns the way the air moves, as [x, z].
+// North is towards high y, the same as in the sensor names and the sandworm tracker. Returns the way the air moves, as [x, z].
 export function windVector(degrees) {
   const angle = (degrees * Math.PI) / 180
-  return [-Math.sin(angle), Math.cos(angle)]
+  return [-Math.sin(angle), -Math.cos(angle)]
 }

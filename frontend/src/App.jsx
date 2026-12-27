@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { loadState, normalise } from './api'
+import { loadSandworm, loadState, normalise } from './api'
 import Dashboard from './components/Dashboard'
 import ScenarioPanel from './components/ScenarioPanel'
-import { exampleThreat } from './data/exampleThreat'
 import DesertScene from './scene/DesertScene'
 import './styles.css'
 
 const FIRST_SEED = 42
+const FRAME_MS = 1200 // how long each moment of the sandworm event is shown
+const END_PAUSE = 3 // moments to wait before the event starts again
+
+const NO_READINGS = {}
 
 const SOURCE_TEXT = {
   live: 'Live data',
@@ -26,7 +29,9 @@ export default function App() {
   const [state, setState] = useState(null)
   const [scenario, setScenario] = useState('nominal')
   const [seed, setSeed] = useState(FIRST_SEED)
-  const [example, setExample] = useState(false)
+  const [event, setEvent] = useState(null)
+  const [moment, setMoment] = useState(0)
+  const [playing, setPlaying] = useState(true)
   const [layers, setLayers] = useState({
     water: true,
     spice: true,
@@ -38,7 +43,9 @@ export default function App() {
   const [tab, setTab] = useState('water')
   const [selectedId, setSelectedId] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [resetCount, setResetCount] = useState(0)
   const latest = useRef(0)
+  const connected = state?.source === 'live'
 
   const load = useCallback(async (nextScenario, nextSeed) => {
     const request = ++latest.current
@@ -54,10 +61,28 @@ export default function App() {
     load('nominal', FIRST_SEED)
   }, [load])
 
-  const data = useMemo(() => {
-    if (!state) return null
-    return normalise(example ? { ...state.raw, ...exampleThreat } : state.raw)
-  }, [state, example])
+  // The sandworm event only depends on the seed, not on the scenario.
+  useEffect(() => {
+    let current = true
+    loadSandworm(seed).then((result) => {
+      if (!current) return
+      setEvent(result)
+      setMoment(0)
+    })
+    return () => {
+      current = false
+    }
+  }, [seed, connected])
+
+  const momentCount = event?.frames.length || 0
+  useEffect(() => {
+    if (!playing || momentCount === 0) return
+    const timer = setInterval(() => setMoment((m) => (m + 1) % (momentCount + END_PAUSE)), FRAME_MS)
+    return () => clearInterval(timer)
+  }, [playing, momentCount])
+  const frame = event?.frames[Math.min(moment, momentCount - 1)] || null
+
+  const data = useMemo(() => (state ? normalise(state.raw) : null), [state])
 
   // One lookup of everything that can be clicked on the map.
   const items = useMemo(() => {
@@ -73,7 +98,9 @@ export default function App() {
 
   if (!data) return <p className="loading">Loading the desert…</p>
 
-  const isLive = state.source === 'live'
+  const picked = items[selectedId]
+  const selected = picked?.kind === 'sensor' ? { ...picked, reading: frame?.readings[picked.id] } : picked
+  const worm = layers.sandworm ? frame?.worm : null
 
   const chooseScenario = (next) => {
     setScenario(next)
@@ -82,15 +109,15 @@ export default function App() {
 
   // Live: same scenario with different conditions. Not connected: try the backend again.
   const refresh = () => {
-    const next = isLive ? Math.floor(Math.random() * 100000) : FIRST_SEED
+    const next = connected ? Math.floor(Math.random() * 100000) : FIRST_SEED
     setSeed(next)
     load(scenario, next)
   }
 
   const chooseTab = (next) => {
     setTab(next)
-    // The storm map belongs with the threats, so it is shown when that tab opens.
-    if (next === 'threats') setLayers((current) => ({ ...current, storm: true }))
+    // The storm map and sensors belong with the threats, so they are shown when that tab opens.
+    if (next === 'threats') setLayers((current) => ({ ...current, storm: true, sensors: true, sandworm: true }))
   }
 
   const select = (id) => {
@@ -104,16 +131,12 @@ export default function App() {
     }
   }
 
-  const toggleExample = () => {
-    if (!example) setLayers((current) => ({ ...current, sensors: true, sandworm: true, routes: true }))
-    setExample(!example)
+  const showWholeMap = () => {
+    setSelectedId(null)
+    setResetCount((n) => n + 1)
   }
 
-  const available = Object.keys(LAYER_NAMES).filter((name) => {
-    if (name === 'sandworm') return data.sandworm
-    if (name === 'routes') return data.routes.length > 0
-    return true
-  })
+  const available = Object.keys(LAYER_NAMES).filter((name) => name !== 'routes' || data.routes.length > 0)
 
   return (
     <div className="app">
@@ -121,12 +144,20 @@ export default function App() {
         <h1>Arrakis Pulse</h1>
         <span className={`badge ${state.source}`}>{SOURCE_TEXT[state.source]}</span>
         <button className="refresh" onClick={refresh} disabled={loading}>
-          {loading ? 'Loading…' : isLive ? 'New conditions' : 'Try again'}
+          {loading ? 'Loading…' : connected ? 'New conditions' : 'Try again'}
         </button>
       </header>
 
       <main className="map">
-        <DesertScene data={data} layers={layers} selected={items[selectedId]} onSelect={select} />
+        <DesertScene
+          data={data}
+          layers={layers}
+          readings={frame?.readings || NO_READINGS}
+          worm={worm}
+          selected={selected}
+          onSelect={select}
+          resetCount={resetCount}
+        />
         <ScenarioPanel data={data} chosen={scenario} loading={loading} onChoose={chooseScenario} />
         <div className="layers" role="group" aria-label="Map layers">
           {available.map((name) => (
@@ -137,9 +168,13 @@ export default function App() {
                 onChange={() => setLayers((current) => ({ ...current, [name]: !current[name] }))}
               />
               {LAYER_NAMES[name]}
-              {example && (name === 'sandworm' || name === 'routes') && ' (example)'}
+              {name === 'sandworm' && event?.source === 'saved' && ' (saved run)'}
             </label>
           ))}
+        </div>
+        <div className="view-help">
+          <button onClick={showWholeMap}>Whole map</button>
+          <span>Drag to move, right-drag to turn, scroll to zoom</span>
         </div>
         {layers.storm && (
           <div className="storm-key" aria-label="Storm map colours">
@@ -154,10 +189,9 @@ export default function App() {
         data={data}
         tab={tab}
         onTab={chooseTab}
-        selected={items[selectedId]}
+        selected={selected}
         onSelect={select}
-        example={example}
-        onExample={toggleExample}
+        sandworm={{ frame, source: event?.source, playing, onPlay: () => setPlaying(!playing) }}
       />
     </div>
   )

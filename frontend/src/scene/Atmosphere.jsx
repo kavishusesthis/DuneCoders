@@ -10,15 +10,13 @@ export default function Atmosphere({ look, storm }) {
   const sky = useRef()
   const fog = useRef()
   const sun = useRef()
-  const ground = useRef()
   const target = useMemo(
     () => ({
       sky: new THREE.Color(look.sky).lerp(HAZE, storm * 0.6),
       sun: new THREE.Color(look.sun),
-      ground: new THREE.Color(look.ground),
       // A stronger storm brings the haze closer.
-      near: mix(62, 26, storm),
-      far: mix(135, 98, storm),
+      near: mix(58, 26, storm),
+      far: mix(150, 100, storm),
     }),
     [look, storm],
   )
@@ -33,7 +31,6 @@ export default function Atmosphere({ look, storm }) {
     fog.current.far = mix(fog.current.far, target.far, step)
     sun.current.color.lerp(target.sun, step)
     sun.current.intensity = mix(sun.current.intensity, look.sunPower, step)
-    ground.current.color.lerp(target.ground, step)
   })
 
   return (
@@ -51,11 +48,6 @@ export default function Atmosphere({ look, storm }) {
       >
         <orthographicCamera attach="shadow-camera" args={[-38, 38, 38, -38, 1, 100]} />
       </directionalLight>
-      {/* Endless sand around the map */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.6, 0]}>
-        <planeGeometry args={[400, 400]} />
-        <meshStandardMaterial ref={ground} roughness={1} />
-      </mesh>
     </>
   )
 }

@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { OrbitControls } from '@react-three/drei'
-import * as THREE from 'three'
+import { useMemo, useRef } from 'react'
+import { Canvas } from '@react-three/fiber'
 import Atmosphere from './Atmosphere'
+import CameraControls, { START_VIEW } from './CameraControls'
 import Dust from './Dust'
 import HeatShimmer from './HeatShimmer'
 import RouteLayer from './RouteLayer'
@@ -16,43 +15,7 @@ import { Settlements, WaterLayer } from './WaterLayer'
 import { lookFor } from './looks'
 import { toWorld } from './terrainMath'
 
-// Moves the camera smoothly to whatever was selected.
-function CameraFocus({ controls, target }) {
-  const moving = useRef(false)
-  const goal = useMemo(() => new THREE.Vector3(), [])
-  const step = useMemo(() => new THREE.Vector3(), [])
-
-  useEffect(() => {
-    if (!target) return
-    goal.set(...target)
-    moving.current = true
-  }, [target, goal])
-
-  // Stop as soon as the user takes over.
-  useEffect(() => {
-    const current = controls.current
-    const stop = () => (moving.current = false)
-    current?.addEventListener('start', stop)
-    return () => current?.removeEventListener('start', stop)
-  }, [controls])
-
-  useFrame(({ camera }, delta) => {
-    const current = controls.current
-    if (!moving.current || !current) return
-    step.copy(goal).sub(current.target)
-    if (step.length() < 0.05) {
-      moving.current = false
-      return
-    }
-    step.multiplyScalar(1 - Math.exp(-4 * delta))
-    current.target.add(step)
-    camera.position.add(step)
-    current.update()
-  })
-  return null
-}
-
-function buildLabels(data, layers, selectedId) {
+function buildLabels(data, layers, selectedId, readings, worm) {
   const make = (item, kind, height, text = item.name) => ({
     id: item.id,
     kind,
@@ -66,29 +29,24 @@ function buildLabels(data, layers, selectedId) {
       ? data.zones.map((z) => make(z, 'spice', columnHeight(data, z) + 1, `#${z.priority} ${z.name}`))
       : []),
     // 25 sensor names would cover the map, so only active ones are labelled.
-    ...(layers.sensors ? data.sensors.filter((s) => s.id === selectedId || s.reading > 0.4).map((s) => make(s, 'sensor', 4, s.id)) : []),
-    ...(layers.sandworm && data.sandworm
-      ? [
-          make({ ...data.sandworm, id: 'worm' }, 'danger', 4, 'Sandworm'),
-          ...(data.sandworm.next ? [make({ ...data.sandworm.next, id: 'worm-next' }, 'danger', 0.4, 'Predicted next')] : []),
-        ]
-      : []),
+    ...(layers.sensors ? data.sensors.filter((s) => s.id === selectedId || readings[s.id] > 0.45).map((s) => make(s, 'sensor', 4, s.id)) : []),
+    ...(worm ? [make({ ...worm, id: 'worm' }, 'danger', 3.2, 'Sandworm')] : []),
+    ...(worm?.next ? [make({ ...worm.next, id: 'worm-next' }, 'danger', 0.3, 'Next')] : []),
   ]
 }
 
-export default function DesertScene({ data, layers, selected, onSelect }) {
-  const controls = useRef()
+export default function DesertScene({ data, layers, readings, worm, selected, onSelect, resetCount }) {
   const labelElements = useRef({})
   const look = lookFor(data.scenario)
   const selectedId = selected?.id
-  const labels = useMemo(() => buildLabels(data, layers, selectedId), [data, layers, selectedId])
+  const labels = useMemo(() => buildLabels(data, layers, selectedId, readings, worm), [data, layers, selectedId, readings, worm])
   // Only the selection moves the camera, not a change of scenario.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const target = useMemo(() => (selected ? toWorld(data, selected.x, selected.y) : null), [selectedId])
 
   return (
     <>
-      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [16, 36, 46], fov: 45 }}>
+      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: START_VIEW, fov: 45, far: 500 }}>
         <Atmosphere look={look} storm={data.weather.storm} />
         <Terrain data={data} layers={layers} look={look} onClear={() => onSelect(null)} />
         <Dust data={data} />
@@ -98,13 +56,12 @@ export default function DesertScene({ data, layers, selected, onSelect }) {
         {layers.water && <WaterLayer data={data} selectedId={selectedId} onSelect={onSelect} />}
         {layers.spice && <SpiceLayer data={data} selectedId={selectedId} onSelect={onSelect} />}
         {layers.storm && <StormLayer data={data} />}
-        {layers.sensors && <SensorLayer data={data} selectedId={selectedId} onSelect={onSelect} />}
-        {layers.sandworm && data.sandworm && <SandwormLayer data={data} />}
+        {layers.sensors && <SensorLayer data={data} readings={readings} selectedId={selectedId} onSelect={onSelect} />}
+        {worm && <SandwormLayer data={data} worm={worm} />}
         {layers.routes && <RouteLayer data={data} />}
         <LabelTracker labels={labels} elements={labelElements} />
 
-        <OrbitControls ref={controls} makeDefault enableDamping minDistance={10} maxDistance={75} maxPolarAngle={1.4} />
-        <CameraFocus controls={controls} target={target} />
+        <CameraControls data={data} target={target} resetCount={resetCount} />
       </Canvas>
       <LabelOverlay labels={labels} elements={labelElements} selectedId={selectedId} />
     </>
