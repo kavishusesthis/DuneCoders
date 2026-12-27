@@ -1,19 +1,12 @@
+import { Bar } from './Bar'
 import DetailPanel from './DetailPanel'
+import ThreatPanel from './ThreatPanel'
 import { SPICE_STATUS, TARGET_DAYS, WATER_STATUS, litres, tonnes } from './helpers'
-
-export function Bar({ value, kind }) {
-  const percent = Math.round(Math.max(0, Math.min(1, value)) * 100)
-  return (
-    <span className="bar">
-      <span className={`bar-fill ${kind}`} style={{ width: `${percent}%` }} />
-    </span>
-  )
-}
 
 function WaterList({ data, selectedId, onSelect }) {
   return (
     <>
-      {data.waterSummary && <p className="summary">{data.waterSummary}</p>}
+      {data.waterSummary && <p className={data.waterAlert ? 'alert' : 'summary'}>{data.waterSummary}</p>}
       <ul className="list">
         {data.settlements.map((s) => (
           <li key={s.id}>
@@ -58,7 +51,7 @@ function SpiceList({ zones, selectedId, onSelect }) {
   )
 }
 
-export default function Dashboard({ data, tab, onTab, selected, onSelect }) {
+export default function Dashboard({ data, tab, onTab, selected, onSelect, sandworm }) {
   const demand = data.settlements.reduce((sum, s) => sum + s.demand, 0)
   const remaining = data.facilities.reduce((sum, f) => sum + f.remaining, 0)
   const totalYield = data.zones.reduce((sum, z) => sum + z.predictedYield, 0)
@@ -84,16 +77,24 @@ export default function Dashboard({ data, tab, onTab, selected, onSelect }) {
 
       <div className="tabs">
         <button aria-pressed={tab === 'water'} onClick={() => onTab('water')}>
-          Water distribution
+          Water
         </button>
         <button aria-pressed={tab === 'spice'} onClick={() => onTab('spice')}>
-          Spice extraction
+          Spice
+        </button>
+        <button aria-pressed={tab === 'threats'} onClick={() => onTab('threats')}>
+          Threats
         </button>
       </div>
-      {tab === 'water' ? (
-        <WaterList data={data} selectedId={selected?.id} onSelect={onSelect} />
-      ) : (
-        <SpiceList zones={data.zones} selectedId={selected?.id} onSelect={onSelect} />
+      {tab === 'water' && <WaterList data={data} selectedId={selected?.id} onSelect={onSelect} />}
+      {tab === 'spice' && <SpiceList zones={data.zones} selectedId={selected?.id} onSelect={onSelect} />}
+      {tab === 'threats' && (
+        <ThreatPanel
+          data={data}
+          sandworm={sandworm}
+          selectedId={selected?.id}
+          onSelect={onSelect}
+        />
       )}
     </aside>
   )

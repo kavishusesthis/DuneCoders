@@ -47,6 +47,29 @@ export function heightAt(data, gx, gy) {
   return cubic(...rows, y - y0) * HEIGHT
 }
 
+// Rolling dunes for the desert around the map. Scenery only: it has no data behind it.
+function openDesert(x, y) {
+  const wave = Math.sin(x * 0.11 + Math.sin(y * 0.05) * 1.8) * Math.cos(y * 0.09 + Math.sin(x * 0.04) * 1.5)
+  const ridge = 1 - Math.abs(Math.sin(x * 0.055 + y * 0.075 + Math.sin(y * 0.03) * 2))
+  return (0.3 + wave * 0.2 + ridge * 0.35) * HEIGHT
+}
+
+// How far a position is outside the map, in cells. 0 means it is on the map.
+export function outsideBy(data, gx, gy) {
+  const last = data.size - 1
+  return Math.hypot(Math.max(0, -gx, gx - last), Math.max(0, -gy, gy - last))
+}
+
+// Ground height anywhere. At the edge, the map's own ground blends into the open desert.
+export function groundHeight(data, gx, gy) {
+  const height = heightAt(data, gx, gy)
+  const outside = outsideBy(data, gx, gy)
+  if (outside === 0) return height
+  const t = Math.min(1, outside / 16)
+  const blend = t * t * (3 - 2 * t)
+  return height * (1 - blend) + openDesert(gx, gy) * blend
+}
+
 export function toWorld(data, gx, gy, lift = 0) {
   const half = (data.size - 1) / 2
   return [gx - half, heightAt(data, gx, gy) + lift, gy - half]

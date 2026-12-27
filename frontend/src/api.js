@@ -1,4 +1,5 @@
-import { createMockState } from './data/mockData'
+import { createMockState, savedSandworm } from './data/mockData'
+import { buildStormField } from './scene/stormField'
 import { smoothElevation } from './scene/terrainMath'
 
 // Where the backend runs. To use another address, set VITE_API_URL in a file called .env.
@@ -7,37 +8,118 @@ const API_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replac
 // Team settings: total water to share out (litres) and spice to harvest per day (tonnes).
 const WATER_RESERVE = 250000
 const SPICE_BUDGET = 15
-const EXTRACTION_ZONES = ['E1', 'E2', 'E3', 'E4', 'E5']
+const STORM_LIMIT = 0.7
+const WORM_SEED_SHIFT = 4 // makes the first sandworm run one that crosses the middle of the map
 
 const number = (value, fallback = 0) => {
   const n = Number(value)
   return Number.isFinite(n) ? n : fallback
 }
+const average = (list, pick) => (list.length ? list.reduce((sum, item) => sum + pick(item), 0) / list.length : 0)
+
+// Grid cells can be sent as [x, y], as { x, y }, or as { row, col }.
+function cell(value) {
+  if (!value) return null
+  if (Array.isArray(value)) return { x: number(value[0]), y: number(value[1]) }
+  return { x: number(value.x ?? value.col), y: number(value.y ?? value.row) }
+}
+const cellList = (values) => (values || []).map(cell).filter(Boolean)
+
+// The terrain never changes, so it is only worked out once per grid.
+const elevations = new WeakMap()
+function elevationOf(grid, size) {
+  if (!elevations.has(grid)) {
+    const raw = new Float32Array(size * size)
+    for (const c of grid.grid) raw[c.y * size + c.x] = number(c.elevation)
+    elevations.set(grid, smoothElevation(raw, size))
+  }
+  return elevations.get(grid)
+}
+
+function readWeather(env) {
+  if (!env) return null
+  return {
+    temperature: number(env.temperature_c),
+    windKmh: number(env.wind_speed_kmh),
+    windDirection: number(env.wind_direction_deg),
+    windFrom: env.wind_direction_cardinal,
+    moisture: number(env.moisture_pct),
+    storm: number(env.sandstorm_intensity),
+  }
+}
+
+const SIGNAL_FULL = 60 // a sensor signal this strong counts as the maximum
+const riskWord = (level) => String(level || '').replace(' Risk', '')
+
+// Turns a replayed sandworm event into frames, one for each moment in time.
+function readSandworm(raw, source) {
+  const trail = []
+  const frames = raw.frames.map((f) => {
+    const here = f.activity_detected ? cell(f.estimated_location) : null
+    const readings = Object.fromEntries(
+      (f.sensors || []).map((s) => [s.sensor_id, Math.min(1, number(s.signal_strength) / SIGNAL_FULL)]),
+    )
+    const frame = {
+      time: number(f.time_s),
+      probability: number(f.activity_probability),
+      risk: riskWord(f.risk_level),
+      readings,
+      alerts: f.safety_alerts || [],
+      zones: (f.extraction_zone_risks || []).map((z) => ({
+        id: z.zone_id,
+        name: z.zone_name,
+        distance: number(z.min_distance),
+        risk: riskWord(z.risk_level),
+        approaching: z.approaching === true,
+      })),
+      worm: null,
+    }
+    if (here) {
+      const next = cell(f.predicted_next_location)
+      const before = trail.at(-1)
+      const from = before || here
+      const to = before ? here : next || here
+      frame.worm = {
+        ...here,
+        next,
+        trail: [...trail],
+        risk: frame.risk,
+        heading: Math.atan2(to.y - from.y, to.x - from.x),
+        // The first moment has no earlier position to measure a speed from.
+        speed: before ? number(f.movement?.speed) : null,
+        direction: before ? f.movement?.direction_label : null,
+        cells: cellList(f.affected_grid_cells),
+      }
+      trail.push(here)
+    }
+    return frame
+  })
+  return { source, eventId: raw.event_id, frames }
+}
 
 // Turns the backend responses into what the map and dashboard use.
 // If the backend renames a field, this is the only place to change.
-//   raw.grid   = the terrain grid, with settlements and zones
-//   raw.water  = the water optimizer's result
-//   raw.spice  = the spice optimizer's result
-//   raw.routes = A* routes (optional)
-function normalise(raw) {
-  const cells = raw?.grid?.grid
-  if (!Array.isArray(cells) || !raw.water?.allocations || !raw.spice?.allocations) {
-    throw new Error('The backend response needs "grid", "water" and "spice"')
+//   raw.grid, raw.sensors       = GET /api/grid and GET /api/sensors
+//   raw.routes                  = A* routes, not in the backend yet, see README.md
+//   everything else             = POST /api/environment/scenario
+export function normalise(raw) {
+  const water = raw?.optimization?.water ?? raw?.water
+  const spice = raw?.optimization?.spice ?? raw?.spice
+  if (!Array.isArray(raw?.grid?.grid) || !water?.allocations || !spice?.allocations) {
+    throw new Error('The backend response needs the grid and both optimizer results')
   }
 
   const size = number(raw.grid.metadata?.width, 50)
-  const elevation = new Float32Array(size * size)
-  for (const cell of cells) elevation[cell.y * size + cell.x] = number(cell.elevation)
+  const byZone = raw.environment?.by_zone || {}
 
-  // The models only know IDs, so positions come from the grid file.
+  // The models only know IDs, so names and positions come from the grid file.
   const place = (id) => {
     const area = raw.grid.zones[id]
     if (!area) throw new Error(`"${id}" is not in the grid file`)
-    return { id, name: area.name, x: area.anchor[0], y: area.anchor[1] }
+    return { id, name: area.name, x: area.anchor[0], y: area.anchor[1], weather: readWeather(byZone[id]) }
   }
 
-  const settlements = raw.water.allocations
+  const settlements = water.allocations
     .map((s) => ({
       ...place(s.settlement_id),
       demand: number(s.predicted_demand),
@@ -50,13 +132,14 @@ function normalise(raw) {
     }))
     .sort((a, b) => a.priority - b.priority)
 
-  const zones = raw.spice.allocations
+  const zones = spice.allocations
     .map((z) => ({
       ...place(z.zone_id),
       predictedYield: number(z.predicted_spice_yield),
       quota: number(z.allocated_quota_tonnes),
       storm: number(z.sandstorm_intensity),
       efficiency: number(z.equipment_efficiency),
+      hours: z.operating_hours === undefined ? null : number(z.operating_hours),
       score: number(z.risk_adjusted_score),
       status: z.status,
     }))
@@ -64,7 +147,7 @@ function normalise(raw) {
     .map((z, i) => ({ ...z, priority: i + 1 }))
 
   // All water is sent out from the base.
-  const summary = raw.water.summary || {}
+  const summary = water.summary || {}
   const facilities = Object.entries(raw.grid.facilities || {}).map(([id, f]) => ({
     id,
     name: f.name,
@@ -75,14 +158,37 @@ function normalise(raw) {
     remaining: number(summary.remaining_reserves),
   }))
 
+  const measured = [...settlements, ...zones].filter((p) => p.weather)
+  const overall = raw.global_environment || {}
+
   return {
     size,
-    elevation: smoothElevation(elevation, size),
+    scenario: raw.scenario_label || 'nominal',
+    elevation: elevationOf(raw.grid, size),
     settlements,
     zones,
     facilities,
-    waterSummary: raw.water.recommendations?.[0],
-    routes: raw.routes || [],
+    waterSummary: water.recommendations?.[0],
+    waterAlert: summary.is_error === true,
+    weather: {
+      temperature: average(measured, (p) => p.weather.temperature),
+      windKmh: average(measured, (p) => p.weather.windKmh),
+      moisture: average(measured, (p) => p.weather.moisture),
+      windDirection: number(overall.prevailing_wind_direction_deg),
+      windFrom: overall.prevailing_wind_direction_cardinal || '',
+      storm: number(overall.mean_extraction_sandstorm_intensity, average(zones, (z) => z.storm)),
+    },
+    stormField: buildStormField(size, measured.map((p) => ({ x: p.x, y: p.y, storm: p.weather.storm }))),
+    sensors: (raw.sensors || []).map((s) => ({
+      id: s.sensor_id,
+      name: `Sensor ${s.sensor_id}`,
+      near: s.zone_name,
+      type: s.sensor_type,
+      ...cell(s),
+    })),
+    routes: (raw.routes || [])
+      .map((r) => ({ id: r.id, path: cellList(r.path), blocked: cellList(r.blocked_cells) }))
+      .filter((r) => r.path.length > 1),
   }
 }
 
@@ -99,39 +205,42 @@ async function request(path, body) {
   return response.json()
 }
 
-// The model predicts the yield of each zone, then the optimizer shares out the budget.
-async function loadSpice(seed) {
-  const predictions = await Promise.all(
-    EXTRACTION_ZONES.map((zone_id, i) => request('/api/simulate/spice', { zone_id, seed: seed + i })),
-  )
-  return request('/api/optimize/spice', {
-    total_harvest_budget_tonnes: SPICE_BUDGET,
-    zone_states: predictions.map((p) => ({
-      zone_id: p.selected_zone_id,
-      predicted_spice_yield: p.predicted_spice_yield_tonnes_per_day,
-      sandstorm_intensity: p.selected_scenario.sandstorm_intensity,
-      equipment_efficiency: p.selected_scenario.equipment_efficiency,
-      operating_hours: p.selected_scenario.operating_hours,
-    })),
-  })
+// The grid and sensors stay the same, so they are only downloaded once.
+let fixedParts = null
+async function loadFixedParts() {
+  if (!fixedParts) {
+    const [grid, sensors] = await Promise.all([request('/api/grid'), request('/api/sensors')])
+    fixedParts = { grid, sensors }
+  }
+  return fixedParts
 }
 
-// The seed picks the weather and supply conditions. The same seed gives the same result.
-export async function loadState(seed) {
+// The seed picks the conditions. The same scenario and seed always give the same result.
+export async function loadState(scenario, seed) {
   try {
-    const [grid, water, spice] = await Promise.all([
-      request('/api/grid'),
-      // One call predicts demand and shares out water for all five settlements.
-      request('/api/simulate/water', {
-        settlement_id: 'S1',
+    const [fixed, result] = await Promise.all([
+      loadFixedParts(),
+      request('/api/environment/scenario', {
+        scenario_label: scenario,
         seed,
         total_available_reserves: WATER_RESERVE,
+        total_harvest_budget_tonnes: SPICE_BUDGET,
+        storm_throttle_threshold: STORM_LIMIT,
       }),
-      loadSpice(seed),
     ])
-    return { data: normalise({ grid, water: water.optimization, spice }), source: 'live' }
+    return { raw: { ...fixed, ...result }, source: 'live' }
   } catch (error) {
-    console.warn('Showing the saved sample run, because live data could not be loaded:', error)
-    return { data: normalise(createMockState()), source: 'fallback' }
+    console.warn('Showing a saved model run, because live data could not be loaded:', error)
+    return { raw: createMockState(scenario), source: 'fallback' }
+  }
+}
+
+// Loaded separately, so the map does not have to wait for it.
+export async function loadSandworm(seed) {
+  try {
+    return readSandworm(await request(`/api/simulate/sandworm?seed=${seed + WORM_SEED_SHIFT}`), 'live')
+  } catch (error) {
+    console.warn('Showing a saved sandworm run, because the backend did not send one:', error)
+    return readSandworm(savedSandworm, 'saved')
   }
 }
