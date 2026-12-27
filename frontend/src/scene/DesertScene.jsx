@@ -1,11 +1,19 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Line, OrbitControls } from '@react-three/drei'
+import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import Atmosphere from './Atmosphere'
+import Dust from './Dust'
+import HeatShimmer from './HeatShimmer'
+import RouteLayer from './RouteLayer'
+import SandwormLayer from './SandwormLayer'
+import SensorLayer from './SensorLayer'
+import StormLayer from './StormLayer'
 import Terrain from './Terrain'
 import { LabelOverlay, LabelTracker } from './Labels'
 import SpiceLayer, { columnHeight } from './SpiceLayer'
 import { Settlements, WaterLayer } from './WaterLayer'
+import { lookFor } from './looks'
 import { toWorld } from './terrainMath'
 
 // Moves the camera smoothly to whatever was selected.
@@ -44,18 +52,7 @@ function CameraFocus({ controls, target }) {
   return null
 }
 
-function Routes({ data }) {
-  const lines = useMemo(
-    () =>
-      data.routes
-        .filter((r) => r.path?.length > 1)
-        .map((r) => ({ id: r.id, points: r.path.map(([x, y]) => toWorld(data, x, y, 0.35)) })),
-    [data],
-  )
-  return lines.map((line) => <Line key={line.id} points={line.points} color="#fff3dc" lineWidth={4} />)
-}
-
-function buildLabels(data, layers) {
+function buildLabels(data, layers, selectedId) {
   const make = (item, kind, height, text = item.name) => ({
     id: item.id,
     kind,
@@ -68,45 +65,42 @@ function buildLabels(data, layers) {
     ...(layers.spice
       ? data.zones.map((z) => make(z, 'spice', columnHeight(data, z) + 1, `#${z.priority} ${z.name}`))
       : []),
+    // 25 sensor names would cover the map, so only active ones are labelled.
+    ...(layers.sensors ? data.sensors.filter((s) => s.id === selectedId || s.reading > 0.4).map((s) => make(s, 'sensor', 4, s.id)) : []),
+    ...(layers.sandworm && data.sandworm
+      ? [
+          make({ ...data.sandworm, id: 'worm' }, 'danger', 4, 'Sandworm'),
+          ...(data.sandworm.next ? [make({ ...data.sandworm.next, id: 'worm-next' }, 'danger', 0.4, 'Predicted next')] : []),
+        ]
+      : []),
   ]
 }
 
 export default function DesertScene({ data, layers, selected, onSelect }) {
   const controls = useRef()
   const labelElements = useRef({})
-  const labels = useMemo(() => buildLabels(data, layers), [data, layers])
+  const look = lookFor(data.scenario)
   const selectedId = selected?.id
-  const target = useMemo(() => (selected ? toWorld(data, selected.x, selected.y) : null), [data, selected])
+  const labels = useMemo(() => buildLabels(data, layers, selectedId), [data, layers, selectedId])
+  // Only the selection moves the camera, not a change of scenario.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const target = useMemo(() => (selected ? toWorld(data, selected.x, selected.y) : null), [selectedId])
 
   return (
     <>
       <Canvas shadows="percentage" dpr={[1, 2]} camera={{ position: [16, 36, 46], fov: 45 }}>
-        <color attach="background" args={['#e8b98a']} />
-        <fog attach="fog" args={['#e8b98a', 60, 125]} />
-        <hemisphereLight args={['#ffe3c2', '#8a4a2c', 1.3]} />
-        <directionalLight
-          position={[-28, 26, -12]}
-          intensity={3}
-          color="#ffe0b0"
-          castShadow
-          shadow-mapSize={[2048, 2048]}
-          shadow-bias={-0.0008}
-          shadow-normalBias={0.05}
-        >
-          <orthographicCamera attach="shadow-camera" args={[-38, 38, 38, -38, 1, 100]} />
-        </directionalLight>
-
-        <Terrain data={data} layers={layers} onClear={() => onSelect(null)} />
-        {/* Endless sand around the map */}
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.6, 0]}>
-          <planeGeometry args={[400, 400]} />
-          <meshStandardMaterial color="#c98048" roughness={1} />
-        </mesh>
+        <Atmosphere look={look} storm={data.weather.storm} />
+        <Terrain data={data} layers={layers} look={look} onClear={() => onSelect(null)} />
+        <Dust data={data} />
+        {look.shimmer > 0 && <HeatShimmer temperature={data.weather.temperature} />}
 
         <Settlements data={data} selectedId={selectedId} onSelect={onSelect} />
         {layers.water && <WaterLayer data={data} selectedId={selectedId} onSelect={onSelect} />}
         {layers.spice && <SpiceLayer data={data} selectedId={selectedId} onSelect={onSelect} />}
-        {layers.routes && <Routes data={data} />}
+        {layers.storm && <StormLayer data={data} />}
+        {layers.sensors && <SensorLayer data={data} selectedId={selectedId} onSelect={onSelect} />}
+        {layers.sandworm && data.sandworm && <SandwormLayer data={data} />}
+        {layers.routes && <RouteLayer data={data} />}
         <LabelTracker labels={labels} elements={labelElements} />
 
         <OrbitControls ref={controls} makeDefault enableDamping minDistance={10} maxDistance={75} maxPolarAngle={1.4} />

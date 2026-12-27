@@ -20,9 +20,10 @@ export const SPICE_STATUS = {
   underutilized: 'Not in use',
 }
 
+// The same limits as the backend uses for its risk levels.
 export function stormLevel(storm) {
-  if (storm >= 0.7) return 'High'
-  if (storm >= 0.35) return 'Medium'
+  if (storm >= 0.66) return 'High'
+  if (storm >= 0.33) return 'Medium'
   return 'Low'
 }
 
@@ -35,3 +36,17 @@ export function spiceAdvice(z) {
   if (z.priority === 1) return `Best zone today. Send harvesters here first, for ${tonnes(z.quota)}.`
   return `Extract ${tonnes(z.quota)} today, after the zones ranked above it.`
 }
+
+// Our own wording, based on the predicted storm intensity.
+export const VISIBILITY = { Low: 'Clear', Medium: 'Reduced', High: 'Poor' }
+export const STORM_STATUS = { Low: 'Calm', Medium: 'Storm building', High: 'Active storm' }
+
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+// `heading` is an angle on the grid, where x goes east and y goes south.
+export function compass(heading) {
+  const degrees = (heading * 180) / Math.PI + 90
+  return COMPASS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8]
+}
+
+const ORDER = ['Low', 'Medium', 'High']
+export const worst = (...levels) => ORDER[Math.max(...levels.map((level) => ORDER.indexOf(level)))] || 'Low'
