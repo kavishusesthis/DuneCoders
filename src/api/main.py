@@ -10,6 +10,7 @@ import pandas as pd
 from src.analytics.spice_scenarios import DEFAULT_SCENARIOS_CSV as SPICE_SCENARIOS_CSV
 from src.analytics.water_scenarios import DEFAULT_SCENARIOS_CSV as WATER_SCENARIOS_CSV
 from src.api.schemas import (
+    SensorNode,
     SpiceOptimizeRequest,
     SpicePredictionRequest,
     SpicePredictionResponse,
@@ -35,7 +36,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="DuneCoders — Arrakis Pulse API",
     version="1.0.0",
-    description="FastAPI backend connecting the Arrakis grid, ML models, scenarios, and optimizers.",
+    description="FastAPI backend connecting the Arrakis grid, sensors, ML models, scenarios, and optimizers.",
     lifespan=lifespan,
 )
 
@@ -53,12 +54,13 @@ def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "grid_loaded": bool(state.grid),
+        "sensors_loaded": len(state.sensors),
         "water_model_loaded": state.water_model is not None,
         "spice_model_loaded": state.spice_model is not None,
     }
 
 
-# --- Environment / Grid ---
+# --- Environment / Grid & Sensors ---
 @app.get("/api/grid")
 def get_grid() -> dict[str, Any]:
     return state.grid
@@ -80,6 +82,14 @@ def get_zone(zone_id: str) -> dict[str, Any]:
     if zone_id not in zones:
         raise HTTPException(status_code=404, detail=f"Zone '{zone_id}' not found.")
     return {"zone_id": zone_id, **zones[zone_id]}
+
+
+@app.get("/api/sensors", response_model=list[SensorNode])
+def list_sensors(
+    zone_id: str | None = Query(default=None, description="Filter by zone ID (e.g. BASE, S1, E1)"),
+    sensor_type: str | None = Query(default=None, description="Filter by sensor type (e.g. vibration)"),
+) -> list[dict[str, Any]]:
+    return state.get_sensors(zone_id=zone_id, sensor_type=sensor_type)
 
 
 # --- ML Predictions ---

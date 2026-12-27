@@ -37,19 +37,21 @@ from src.optimization.water_optimizer import optimize_water_distribution
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WATER_SUMMARY_PATH = REPO_ROOT / "data" / "processed" / "water_dataset_summary.json"
+SENSORS_PATH = REPO_ROOT / "data" / "raw" / "sandworm_sensors.json"
 
 
-def _read_json(path: Path) -> dict[str, Any]:
+def _read_json(path: Path) -> Any:
     if not path.exists():
         return {}
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 class AppState:
-    """Holds preloaded grid data, ML pipelines, contracts, and metrics."""
+    """Holds preloaded grid data, sensors, ML pipelines, contracts, and metrics."""
 
     def __init__(self) -> None:
         self.grid: dict[str, Any] = {}
+        self.sensors: list[dict[str, Any]] = []
         self.water_model: Any = None
         self.spice_model: Any = None
         self.water_contract: dict[str, Any] = {}
@@ -67,6 +69,7 @@ class AppState:
             raise FileNotFoundError(f"Spice model not found: {SPICE_MODEL_PATH}")
 
         self.grid = _read_json(DEFAULT_GRID_PATH)
+        self.sensors = _read_json(SENSORS_PATH) if SENSORS_PATH.exists() else []
         self.water_model = joblib.load(WATER_MODEL_PATH)
         self.spice_model = joblib.load(SPICE_MODEL_PATH)
         self.water_contract = _read_json(WATER_CONTRACT_PATH)
@@ -74,6 +77,18 @@ class AppState:
         self.water_metrics = _read_json(WATER_METRICS_PATH)
         self.spice_metrics = _read_json(SPICE_METRICS_PATH)
         self.water_dataset_summary = _read_json(WATER_SUMMARY_PATH)
+
+    def get_sensors(
+        self,
+        zone_id: str | None = None,
+        sensor_type: str | None = None,
+    ) -> list[dict[str, Any]]:
+        results = self.sensors
+        if zone_id is not None:
+            results = [s for s in results if s.get("zone_id") == zone_id]
+        if sensor_type is not None:
+            results = [s for s in results if s.get("sensor_type") == sensor_type]
+        return results
 
     def predict_water(self, rows: list[dict[str, Any]]) -> list[float]:
         df = pd.DataFrame(rows)[WATER_MODEL_FEATURES]
