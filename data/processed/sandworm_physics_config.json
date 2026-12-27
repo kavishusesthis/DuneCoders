@@ -1,0 +1,59 @@
+{
+  "model_name": "arrakis_seismic_attenuation_v1",
+  "description": "Shared physical model parameters for synthetic sandworm dataset generation and least-squares multilateration tracking.",
+  "grid": {
+    "width": 50,
+    "height": 50,
+    "min_coord": 0,
+    "max_coord": 49,
+    "coordinate_convention": "x == col, y == row"
+  },
+  "random_seed": 20261228,
+  "time_step_s": 2.0,
+  "wave_speed": 2.5,
+  "wave_speed_units": "grid_cells_per_second",
+  "reference_amplitude": 100.0,
+  "attenuation": {
+    "formula": "reference_amplitude * exp(-attenuation_alpha * d) / (1.0 + d / distance_scale)",
+    "distance_formula": "sqrt((x - worm_x)^2 + (y - worm_y)^2)",
+    "attenuation_alpha": 0.045,
+    "distance_scale": 8.0
+  },
+  "noise": {
+    "background_noise_mean": 2.2,
+    "background_noise_std": 0.8,
+    "background_noise_min": 0.05,
+    "signal_noise_std": 0.8,
+    "arrival_time_noise_std": 0.08,
+    "acoustic_scale": 0.72,
+    "acoustic_background_mean": 1.8,
+    "acoustic_background_std": 0.6,
+    "acoustic_noise_std": 0.9
+  },
+  "risk_thresholds": {
+    "classes": [
+      "No Activity",
+      "Low Risk",
+      "Medium Risk",
+      "High Risk"
+    ],
+    "rule": "If has_sandworm == 0 -> 'No Activity'. Otherwise based on worm_distance_to_sensor (d): High Risk if d <= 10.0, Medium Risk if 10.0 < d <= 22.0, Low Risk if d > 22.0.",
+    "high_risk_max_distance": 10.0,
+    "medium_risk_max_distance": 22.0,
+    "approx_signal_thresholds": {
+      "high_risk_min_signal": 28.3,
+      "medium_risk_min_signal": 9.9
+    }
+  },
+  "missing_value_conventions": {
+    "no_activity_worm_columns": "NaN for worm_row, worm_col, worm_distance_to_sensor, worm_speed, worm_direction_deg when has_sandworm == 0",
+    "no_activity_arrival_time_s": -1.0,
+    "open_desert_zone_id": "OPEN_DESERT (used in CSV where raw sandworm_sensors.json has zone_id = null)"
+  },
+  "validation_notes": {
+    "sensors_count": 25,
+    "raw_sensor_anomalies": [
+      "VS24 (x=46, y=31, row=31, col=46) has zone_id=null in data/raw/sandworm_sensors.json but lies inside zone S1 (Habbanya Erg) in hero_grid.json. Raw file was not modified."
+    ]
+  }
+}

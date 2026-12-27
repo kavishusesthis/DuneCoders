@@ -1,0 +1,71 @@
+{
+  "contract_version": "1.0.0",
+  "model_type": "RandomForestClassifier",
+  "target": "risk_level",
+  "class_labels": [
+    "No Activity",
+    "Low Risk",
+    "Medium Risk",
+    "High Risk"
+  ],
+  "granularity": "per_sensor_reading",
+  "features": [
+    "zone_id",
+    "x",
+    "y",
+    "background_noise",
+    "vibration_reading",
+    "signal_strength",
+    "acoustic_reading"
+  ],
+  "categorical_features": [
+    "zone_id"
+  ],
+  "numeric_features": [
+    "x",
+    "y",
+    "background_noise",
+    "vibration_reading",
+    "signal_strength",
+    "acoustic_reading"
+  ],
+  "excluded_leakage_columns": [
+    "event_id",
+    "timestep",
+    "time_s",
+    "sensor_id",
+    "row",
+    "col",
+    "arrival_time_s",
+    "has_sandworm",
+    "worm_row",
+    "worm_col",
+    "worm_distance_to_sensor",
+    "worm_speed",
+    "worm_direction_deg"
+  ],
+  "group_split_column": "event_id",
+  "example_payload": {
+    "zone_id": "E1",
+    "x": 30,
+    "y": 44,
+    "background_noise": 2.2,
+    "vibration_reading": 21.5,
+    "signal_strength": 19.3,
+    "acoustic_reading": 15.8
+  },
+  "output_contract": {
+    "activity_detected": "bool",
+    "activity_probability": "float in [0, 1]",
+    "risk_level": "one of CLASS_LABELS",
+    "class_probabilities": "dict[label, float]",
+    "estimated_location": "dict(row, col, x, y, residual_error) or null",
+    "movement": "dict(speed, direction_deg, direction_label, velocity_x, velocity_y, displacement, trail)",
+    "predicted_next_location": "dict(row, col, x, y, delta_t) or null",
+    "affected_grid_cells": "list",
+    "extraction_zone_risks": "list",
+    "safety_alerts": "list[str]",
+    "sensors": "list[dict]"
+  },
+  "data_limitation": "Trained on synthetic Arrakis seismic sensor data generated from a documented attenuation physics model; metrics validate pipeline behavior rather than real-world field accuracy."
+}
