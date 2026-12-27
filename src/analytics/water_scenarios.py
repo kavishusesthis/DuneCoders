@@ -203,6 +203,28 @@ def generate_water_scenarios(
             counter += 1
 
     df = pd.DataFrame(records, columns=SCENARIO_COLUMNS)
+    
+    try:
+        storm_rows = [
+            {
+                "settlement_id": r["settlement_id"],
+                "temperature": r["temperature"],
+                "wind_speed": r["wind_speed"],
+                "moisture": r["moisture"],
+            }
+            for r in records
+        ]
+        predicted_storm = predict_water_sandstorm_intensities(
+            storm_rows,
+            wind_kmh_to_ms=wind_kmh_to_ms,
+        )
+        low, high = bounds["sandstorm_intensity"]
+        df["sandstorm_intensity"] = [
+            round(min(high, max(low, val)), 4) for val in predicted_storm
+        ]
+    except (FileNotFoundError, OSError, ValueError):
+        pass
+        
     assert "water_demand" not in df.columns
     return df
 

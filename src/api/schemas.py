@@ -8,6 +8,21 @@ ExtractionZoneId = Literal["E1", "E2", "E3", "E4", "E5"]
 
 
 # ---------------------------------------------------------------------------
+# Sensors
+# ---------------------------------------------------------------------------
+class SensorNode(BaseModel):
+    sensor_id: str
+    zone_id: str | None = None
+    zone_name: str
+    x: int
+    y: int
+    row: int
+    col: int
+    sensor_type: str
+    optional_channels: list[str] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
 # Predictions (Direct ML Models)
 # ---------------------------------------------------------------------------
 class WaterPredictionRequest(BaseModel):
@@ -103,4 +118,38 @@ class WaterSimulateRequest(BaseModel):
 class SpiceSimulateRequest(BaseModel):
     zone_id: ExtractionZoneId
     scenario_id: str | None = None
+    seed: int | None = None
+
+
+# ---------------------------------------------------------------------------
+# Environment (Three.js Visual Effects)
+# ---------------------------------------------------------------------------
+class ZoneEnvironment(BaseModel):
+    zone_id: str
+    zone_type: Literal["settlement", "extraction"]
+    scenario_id: str | None = None
+    scenario_label: str
+    temperature_c: float
+    wind_speed_ms: float
+    wind_speed_kmh: float
+    wind_direction_deg: float = Field(..., ge=0.0, lt=360.0)
+    wind_direction_cardinal: str
+    moisture_pct: float = Field(..., ge=0.0, le=100.0)
+    moisture_ratio: float = Field(..., ge=0.0, le=1.0)
+    sandstorm_intensity: float = Field(..., ge=0.0, le=1.0)
+    sandstorm_risk_level: Literal["Low", "Medium", "High"]
+
+
+class EnvironmentScenarioRequest(BaseModel):
+    scenario_label: Literal[
+        "heatwave",
+        "sandstorm",
+        "dry_conditions",
+        "nominal",
+        "high_efficiency",
+        "high_recovery",
+    ] = "nominal"
+    total_available_reserves: float = Field(default=250000.0, ge=0.0)
+    total_harvest_budget_tonnes: float = Field(default=100.0, ge=0.0)
+    storm_throttle_threshold: float = Field(default=0.70, ge=0.0, le=1.0)
     seed: int | None = None
