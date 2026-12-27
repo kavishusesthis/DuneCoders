@@ -128,6 +128,7 @@ def generate_water_dataset(
     grid_path: Path | None = None,
     rows_per_settlement: int = 2000,
     seed: int = 42,
+    use_sandstorm_bridge: bool = True,
 ) -> pd.DataFrame:
     """Generate hybrid NASA POWER + WHO water management records across S1-S5."""
     if rows_per_settlement < 1:
@@ -148,19 +149,49 @@ def generate_water_dataset(
         base_temp = rng.normal(loc=36.5 + profile["temp_offset"] - elev_cooling, scale=6.8, size=n)
         temperature = np.clip(base_temp, 18.0, 54.0)
 
-        # Sandstorm intensity (0-1) and desert wind speed (2-75 km/h)
-        sandstorm_intensity = np.clip(
-            rng.beta(profile["storm_alpha"], profile["storm_beta"], size=n),
-            0.0,
-            1.0,
-        )
-        wind_raw = 14.0 + profile["wind_offset"] + 34.0 * sandstorm_intensity + rng.normal(0.0, 8.5, size=n)
-        wind_speed = np.clip(wind_raw, 2.0, 75.0)
-
         # Moisture (0.05-0.45): inversely influenced by extreme heat, plus natural variance
         temp_norm = (temperature - 18.0) / 36.0
         moisture_raw = 0.29 - 0.12 * temp_norm + rng.normal(0.0, 0.065, size=n)
         moisture = np.clip(moisture_raw, 0.05, 0.45)
+
+        # Sandstorm wind prior (km/h) -> bridged through sandstorm_model.joblib (0-1)
+        wind_prior = np.clip(
+            14.0
+            + profile["wind_offset"]
+            + 34.0 * rng.beta(profile["storm_alpha"], profile["storm_beta"], size=n)
+            + rng.normal(0.0, 8.5, size=n),
+            2.0,
+            75.0,
+        )
+
+        sandstorm_intensity = None
+        if use_sandstorm_bridge:
+            try:
+                from src.analytics.water_sandstorm_bridge import predict_water_sandstorm_intensities
+
+                storm_rows = [
+                    {
+                        "settlement_id": sid,
+                        "temperature": float(temperature[i]),
+                        "wind_speed": float(wind_prior[i]),
+                        "moisture": float(moisture[i]),
+                    }
+                    for i in range(n)
+                ]
+                bridged = predict_water_sandstorm_intensities(storm_rows, wind_kmh_to_ms=True)
+                sandstorm_intensity = np.clip(np.asarray(bridged, dtype=float), 0.0, 1.0)
+            except (ImportError, FileNotFoundError, OSError, ValueError):
+                sandstorm_intensity = None
+
+        if sandstorm_intensity is None:
+            sandstorm_intensity = np.clip(
+                rng.beta(profile["storm_alpha"], profile["storm_beta"], size=n),
+                0.0,
+                1.0,
+            )
+
+        wind_raw = 14.0 + profile["wind_offset"] + 34.0 * sandstorm_intensity + rng.normal(0.0, 8.5, size=n)
+        wind_speed = np.clip(wind_raw, 2.0, 75.0)
 
         # Solar irradiance (150-1050 W/m^2): higher on hotter clear days, slightly attenuated by dust
         solar_raw = 520.0 + 340.0 * temp_norm - 130.0 * sandstorm_intensity + rng.normal(0.0, 110.0, size=n)
@@ -327,6 +358,7 @@ def save_water_dataset(
     grid_path: Path | None = None,
     rows_per_settlement: int = 2000,
     seed: int = 42,
+    use_sandstorm_bridge: bool = True,
 ) -> tuple[Path, Path]:
     """Generate, validate, and save the water management CSV and summary JSON."""
     csv_path = Path(output_csv) if output_csv is not None else DEFAULT_OUTPUT_CSV
@@ -336,7 +368,12 @@ def save_water_dataset(
     json_path.parent.mkdir(parents=True, exist_ok=True)
 
     settlements = load_settlement_metadata(grid_path)
-    df = generate_water_dataset(grid_path=grid_path, rows_per_settlement=rows_per_settlement, seed=seed)
+    df = generate_water_dataset(
+        grid_path=grid_path,
+        rows_per_settlement=rows_per_settlement,
+        seed=seed,
+        use_sandstorm_bridge=use_sandstorm_bridge,
+    )
     validation = validate_water_dataset(df, expected_rows_per_settlement=rows_per_settlement)
 
     df.to_csv(csv_path, index=False)
@@ -356,6 +393,7 @@ def save_water_dataset(
         "dataset_file": str(csv_path),
         "grid_source": str(Path(grid_path) if grid_path is not None else DEFAULT_GRID_PATH),
         "seed": seed,
+        "use_sandstorm_bridge": use_sandstorm_bridge,
         "total_rows": int(len(df)),
         "column_count": len(DATASET_COLUMNS),
         "columns": DATASET_COLUMNS,
@@ -397,6 +435,11 @@ def main() -> None:
     parser.add_argument("--summary-json", type=Path, default=None, help="Output summary JSON path")
     parser.add_argument("--rows-per-settlement", type=int, default=2000, help="Rows per settlement (default: 2000)")
     parser.add_argument("--seed", type=int, default=42, help="Random seed (default: 42)")
+    parser.add_argument(
+        "--no-sandstorm-bridge",
+        action="store_true",
+        help="Disable sandstorm_model.joblib bridging and fall back to Beta sampling.",
+    )
     args = parser.parse_args()
 
     csv_path, json_path = save_water_dataset(
@@ -405,6 +448,7 @@ def main() -> None:
         grid_path=args.grid_path,
         rows_per_settlement=args.rows_per_settlement,
         seed=args.seed,
+        use_sandstorm_bridge=not args.no_sandstorm_bridge,
     )
     print(f"Generated water management dataset: {csv_path}")
     print(f"Generated dataset summary: {json_path}")
@@ -412,3 +456,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
