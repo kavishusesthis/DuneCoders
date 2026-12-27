@@ -1,6 +1,6 @@
 {
   "contract_version": "1.0.0",
-  "model_path": "/home/kavish/dunesday/data/processed/water_demand_rf.joblib",
+  "model_path": "/home/preshtha/Desktop/DuneCoders/data/processed/water_demand_rf.joblib",
   "target_column": "water_demand",
   "target_unit": "Liters/day",
   "model_features": [
