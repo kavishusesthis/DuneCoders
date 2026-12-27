@@ -1,6 +1,6 @@
 {
-  "model_path": "/home/kavish/dunesday/data/processed/water_demand_rf.joblib",
-  "dataset_path": "/home/kavish/dunesday/data/processed/water_management_dataset.csv",
+  "model_path": "data/processed/water_demand_rf.joblib",
+  "dataset_path": "data/processed/water_management_dataset.csv",
   "model_size_bytes": 9877257,
   "model_size_mb": 9.4197,
   "algorithm": "RandomForestRegressor",

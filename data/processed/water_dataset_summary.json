@@ -1,6 +1,6 @@
 {
-  "dataset_file": "/home/kavish/dunesday/data/processed/water_management_dataset.csv",
-  "grid_source": "/home/kavish/dunesday/data/raw/hero_grid.json",
+  "dataset_file": "/tmp/water_management_dataset.csv",
+  "grid_source": "/home/preshtha/Desktop/DuneCoders/data/raw/hero_grid.json",
   "seed": 42,
   "total_rows": 10000,
   "column_count": 18,

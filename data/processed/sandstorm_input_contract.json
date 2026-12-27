@@ -1,0 +1,35 @@
+{
+  "contract_version": "1.0.0",
+  "target": "sandstorm_intensity",
+  "range": [
+    0,
+    1
+  ],
+  "features": [
+    "zone_id",
+    "temperature",
+    "wind_speed",
+    "moisture"
+  ],
+  "risk_thresholds": {
+    "low": [
+      0,
+      0.33
+    ],
+    "medium": [
+      0.33,
+      0.66
+    ],
+    "high": [
+      0.66,
+      1
+    ]
+  },
+  "example_payload": {
+    "zone_id": "E1",
+    "temperature": 30.0,
+    "wind_speed": 8.0,
+    "moisture": 20.0
+  },
+  "data_limitation": "Synthetic scenario labels from a documented illustrative environmental index; metrics do not establish real Arrakis forecasting accuracy."
+}
