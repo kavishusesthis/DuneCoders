@@ -1,7 +1,8 @@
 {
-  "dataset_file": "/home/kavish/dunesday/data/processed/water_management_dataset.csv",
-  "grid_source": "/home/kavish/dunesday/data/raw/hero_grid.json",
+  "dataset_file": "/tmp/water_management_dataset.csv",
+  "grid_source": "/home/preshtha/Desktop/DuneCoders/data/raw/hero_grid.json",
   "seed": 42,
+  "use_sandstorm_bridge": true,
   "total_rows": 10000,
   "column_count": 18,
   "columns": [
@@ -179,126 +180,126 @@
     "temperature": {
       "min": 18.0,
       "max": 54.0,
-      "mean": 36.7883,
-      "std": 6.8479
+      "mean": 36.8366,
+      "std": 6.8941
     },
     "wind_speed": {
       "min": 2.0,
-      "max": 69.37,
-      "mean": 26.9036,
-      "std": 11.0731
+      "max": 75.0,
+      "mean": 44.6716,
+      "std": 11.5611
     },
     "moisture": {
       "min": 0.05,
       "max": 0.45,
-      "mean": 0.2275,
-      "std": 0.0686
+      "mean": 0.227,
+      "std": 0.0687
     },
     "solar_irradiance": {
-      "min": 196.22,
+      "min": 150.0,
       "max": 1050.0,
-      "mean": 656.6249,
-      "std": 127.1417
+      "mean": 591.2651,
+      "std": 130.3747
     },
     "sandstorm_intensity": {
-      "min": 0.0007,
-      "max": 0.9586,
-      "mean": 0.3083,
-      "std": 0.1876
+      "min": 0.2246,
+      "max": 1.0,
+      "mean": 0.8294,
+      "std": 0.2083
     },
     "population": {
       "min": 350.0,
       "max": 2500.0,
-      "mean": 1448.4631,
-      "std": 435.2093
+      "mean": 1458.2829,
+      "std": 444.2202
     },
     "water_stock": {
       "min": 5000.0,
       "max": 250000.0,
-      "mean": 139316.8258,
-      "std": 68475.2663
+      "mean": 140848.3173,
+      "std": 69612.2759
     },
     "daily_consumption": {
-      "min": 8364.77,
+      "min": 8863.53,
       "max": 220000.0,
-      "mean": 90071.1472,
-      "std": 40394.8366
+      "mean": 90899.972,
+      "std": 41107.5968
     },
     "recycling_efficiency": {
       "min": 0.55,
       "max": 0.95,
-      "mean": 0.7535,
-      "std": 0.1051
+      "mean": 0.7529,
+      "std": 0.1058
     },
     "infrastructure_health": {
       "min": 0.5,
       "max": 1.0,
-      "mean": 0.7421,
-      "std": 0.1288
+      "mean": 0.6977,
+      "std": 0.1256
     },
     "water_demand": {
       "min": 8000.0,
-      "max": 336742.11,
-      "mean": 96977.9439,
-      "std": 49428.8306
+      "max": 350000.0,
+      "mean": 118328.5024,
+      "std": 54456.5297
     }
   },
   "pearson_correlations_with_water_demand": {
-    "grid_x": 0.070832,
-    "grid_y": 0.072814,
-    "avg_elevation": 0.125325,
-    "favourable_terrain_pct": 0.043815,
-    "distance_from_base": -0.025303,
-    "temperature": 0.196719,
-    "wind_speed": 0.066033,
-    "moisture": -0.147578,
-    "solar_irradiance": 0.116249,
-    "sandstorm_intensity": 0.132136,
-    "population": 0.588798,
-    "water_stock": 0.676752,
-    "daily_consumption": 0.915726,
-    "recycling_efficiency": -0.245623,
-    "infrastructure_health": -0.187389
+    "grid_x": 0.071744,
+    "grid_y": 0.064868,
+    "avg_elevation": 0.115814,
+    "favourable_terrain_pct": 0.045171,
+    "distance_from_base": -0.020143,
+    "temperature": 0.202579,
+    "wind_speed": 0.066835,
+    "moisture": -0.151663,
+    "solar_irradiance": 0.11546,
+    "sandstorm_intensity": 0.124402,
+    "population": 0.603725,
+    "water_stock": 0.681,
+    "daily_consumption": 0.922262,
+    "recycling_efficiency": -0.208966,
+    "infrastructure_health": -0.177281
   },
   "correlation_checks": {
     "population": {
       "expected_sign": "positive",
-      "pearson_r": 0.588798,
+      "pearson_r": 0.603725,
       "passed": true
     },
     "daily_consumption": {
       "expected_sign": "positive",
-      "pearson_r": 0.915726,
+      "pearson_r": 0.922262,
       "passed": true
     },
     "temperature": {
       "expected_sign": "positive",
-      "pearson_r": 0.196719,
+      "pearson_r": 0.202579,
       "passed": true
     },
     "sandstorm_intensity": {
       "expected_sign": "positive",
-      "pearson_r": 0.132136,
+      "pearson_r": 0.124402,
       "passed": true
     },
     "solar_irradiance": {
       "expected_sign": "positive",
-      "pearson_r": 0.116249,
+      "pearson_r": 0.11546,
       "passed": true
     },
     "moisture": {
       "expected_sign": "negative",
-      "pearson_r": -0.147578,
+      "pearson_r": -0.151663,
       "passed": true
     },
     "recycling_efficiency": {
       "expected_sign": "negative",
-      "pearson_r": -0.245623,
+      "pearson_r": -0.208966,
       "passed": true
     },
     "infrastructure_health": {
       "expected_sign": "negative",
-      "pearson_r": -0.187389,
+      "pearson_r": -0.177281,
       "passed": true
     }
   },
