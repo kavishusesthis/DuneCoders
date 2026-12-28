@@ -8,6 +8,18 @@ from typing import Any
 import joblib
 import pandas as pd
 
+from src.analytics.sandstorm_prediction import (
+    DEFAULT_MODEL as SANDSTORM_MODEL_PATH,
+    predict_sandstorm as run_sandstorm_prediction,
+)
+from src.analytics.sandworm_prediction import (
+    DEFAULT_MODEL as SANDWORM_MODEL_PATH,
+    predict_sandworm_status,
+)
+from src.analytics.sandworm_tracking import (
+    DEFAULT_PHYSICS_CONFIG_PATH as SANDWORM_PHYSICS_CONFIG_PATH,
+    SandwormTracker,
+)
 from src.analytics.spice_model import (
     DEFAULT_CONTRACT_PATH as SPICE_CONTRACT_PATH,
     DEFAULT_METRICS_PATH as SPICE_METRICS_PATH,
@@ -40,6 +52,11 @@ from src.optimization.water_optimizer import optimize_water_distribution
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WATER_SUMMARY_PATH = REPO_ROOT / "data" / "processed" / "water_dataset_summary.json"
 SENSORS_PATH = REPO_ROOT / "data" / "raw" / "sandworm_sensors.json"
+
+SANDSTORM_CONTRACT_PATH = REPO_ROOT / "data" / "processed" / "sandstorm_input_contract.json"
+SANDSTORM_METRICS_PATH = REPO_ROOT / "data" / "processed" / "sandstorm_model_metrics.json"
+SANDWORM_CONTRACT_PATH = REPO_ROOT / "data" / "processed" / "sandworm_input_contract.json"
+SANDWORM_METRICS_PATH = REPO_ROOT / "data" / "processed" / "sandworm_model_metrics.json"
 
 WIND_CARDINALS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 
@@ -162,17 +179,25 @@ def _annotate_water_status(optimization: dict[str, Any]) -> dict[str, Any]:
 
 
 class AppState:
-    """Holds preloaded grid data, sensors, ML pipelines, contracts, and metrics."""
+    """Holds preloaded grid data, sensors, ML pipelines, contracts, metrics, and trackers."""
 
     def __init__(self) -> None:
         self.grid: dict[str, Any] = {}
         self.sensors: list[dict[str, Any]] = []
         self.water_model: Any = None
         self.spice_model: Any = None
+        self.sandstorm_model: Any = None
+        self.sandworm_model: Any = None
+        self.sandworm_tracker: SandwormTracker | None = None
         self.water_contract: dict[str, Any] = {}
         self.spice_contract: dict[str, Any] = {}
+        self.sandstorm_contract: dict[str, Any] = {}
+        self.sandworm_contract: dict[str, Any] = {}
         self.water_metrics: dict[str, Any] = {}
         self.spice_metrics: dict[str, Any] = {}
+        self.sandstorm_metrics: dict[str, Any] = {}
+        self.sandworm_metrics: dict[str, Any] = {}
+        self.sandworm_physics_config: dict[str, Any] = {}
         self.water_dataset_summary: dict[str, Any] = {}
 
     def load_all(self) -> None:
@@ -182,15 +207,29 @@ class AppState:
             raise FileNotFoundError(f"Water model not found: {WATER_MODEL_PATH}")
         if not SPICE_MODEL_PATH.exists():
             raise FileNotFoundError(f"Spice model not found: {SPICE_MODEL_PATH}")
+        if not SANDSTORM_MODEL_PATH.exists():
+            raise FileNotFoundError(f"Sandstorm model not found: {SANDSTORM_MODEL_PATH}")
+        if not SANDWORM_MODEL_PATH.exists():
+            raise FileNotFoundError(f"Sandworm model not found: {SANDWORM_MODEL_PATH}")
 
         self.grid = _read_json(DEFAULT_GRID_PATH)
         self.sensors = _read_json(SENSORS_PATH) if SENSORS_PATH.exists() else []
         self.water_model = joblib.load(WATER_MODEL_PATH)
         self.spice_model = joblib.load(SPICE_MODEL_PATH)
+        self.sandstorm_model = joblib.load(SANDSTORM_MODEL_PATH)
+        self.sandworm_model = joblib.load(SANDWORM_MODEL_PATH)
+        self.sandworm_tracker = SandwormTracker()
+
         self.water_contract = _read_json(WATER_CONTRACT_PATH)
         self.spice_contract = _read_json(SPICE_CONTRACT_PATH)
+        self.sandstorm_contract = _read_json(SANDSTORM_CONTRACT_PATH)
+        self.sandworm_contract = _read_json(SANDWORM_CONTRACT_PATH)
+
         self.water_metrics = _read_json(WATER_METRICS_PATH)
         self.spice_metrics = _read_json(SPICE_METRICS_PATH)
+        self.sandstorm_metrics = _read_json(SANDSTORM_METRICS_PATH)
+        self.sandworm_metrics = _read_json(SANDWORM_METRICS_PATH)
+        self.sandworm_physics_config = _read_json(SANDWORM_PHYSICS_CONFIG_PATH)
         self.water_dataset_summary = _read_json(WATER_SUMMARY_PATH)
 
     def get_sensors(
@@ -212,6 +251,29 @@ class AppState:
     def predict_spice(self, rows: list[dict[str, Any]]) -> list[float]:
         df = pd.DataFrame(rows)[SPICE_MODEL_FEATURES]
         return [round(float(v), 4) for v in self.spice_model.predict(df)]
+
+    def predict_sandstorm(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return run_sandstorm_prediction(rows, model_path=SANDSTORM_MODEL_PATH)
+
+    def predict_sandworm(
+        self,
+        sensor_readings: list[dict[str, Any]],
+        delta_t: float = 1.0,
+        use_tracker: bool = True,
+    ) -> dict[str, Any]:
+        tracker = self.sandworm_tracker if use_tracker else None
+        return predict_sandworm_status(
+            sensor_readings=sensor_readings,
+            tracker=tracker,
+            delta_t=delta_t,
+            model_path=SANDWORM_MODEL_PATH,
+            sensors_path=SENSORS_PATH,
+            physics_config_path=SANDWORM_PHYSICS_CONFIG_PATH,
+            hero_grid_path=DEFAULT_GRID_PATH,
+        )
+
+    def reset_sandworm_tracker(self) -> None:
+        self.sandworm_tracker = SandwormTracker()
 
     def simulate_water(
         self,

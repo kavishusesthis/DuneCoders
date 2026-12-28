@@ -11,6 +11,9 @@ from src.analytics.spice_scenarios import DEFAULT_SCENARIOS_CSV as SPICE_SCENARI
 from src.analytics.water_scenarios import DEFAULT_SCENARIOS_CSV as WATER_SCENARIOS_CSV
 from src.api.schemas import (
     EnvironmentScenarioRequest,
+    SandstormPredictionRequest,
+    SandstormPredictionResponse,
+    SandwormPredictionRequest,
     SensorNode,
     SpiceOptimizeRequest,
     SpicePredictionRequest,
@@ -58,6 +61,8 @@ def health_check() -> dict[str, Any]:
         "sensors_loaded": len(state.sensors),
         "water_model_loaded": state.water_model is not None,
         "spice_model_loaded": state.spice_model is not None,
+        "sandstorm_model_loaded": state.sandstorm_model is not None,
+        "sandworm_model_loaded": state.sandworm_model is not None,
     }
 
 
@@ -110,6 +115,34 @@ def predict_spice(payload: SpicePredictionRequest) -> SpicePredictionResponse:
         zone_id=payload.zone_id,
         predicted_spice_yield=pred,
     )
+
+
+@app.post("/api/predict/sandstorm", response_model=SandstormPredictionResponse)
+def predict_sandstorm(payload: SandstormPredictionRequest) -> SandstormPredictionResponse:
+    try:
+        result = state.predict_sandstorm([payload.model_dump()])[0]
+        return SandstormPredictionResponse(**result)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/predict/sandworm")
+def predict_sandworm(payload: SandwormPredictionRequest) -> dict[str, Any]:
+    try:
+        readings = [r.model_dump(exclude_none=True) for r in payload.sensor_readings]
+        return state.predict_sandworm(
+            sensor_readings=readings,
+            delta_t=payload.delta_t,
+            use_tracker=payload.use_tracker,
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/sandworm/tracker/reset")
+def reset_sandworm_tracker() -> dict[str, str]:
+    state.reset_sandworm_tracker()
+    return {"status": "reset"}
 
 
 # --- Optimization ---
@@ -224,6 +257,16 @@ def get_spice_contract() -> dict[str, Any]:
     return state.spice_contract
 
 
+@app.get("/api/contracts/sandstorm")
+def get_sandstorm_contract() -> dict[str, Any]:
+    return state.sandstorm_contract
+
+
+@app.get("/api/contracts/sandworm")
+def get_sandworm_contract() -> dict[str, Any]:
+    return state.sandworm_contract
+
+
 @app.get("/api/metrics/water")
 def get_water_metrics() -> dict[str, Any]:
     return state.water_metrics
@@ -232,6 +275,21 @@ def get_water_metrics() -> dict[str, Any]:
 @app.get("/api/metrics/spice")
 def get_spice_metrics() -> dict[str, Any]:
     return state.spice_metrics
+
+
+@app.get("/api/metrics/sandstorm")
+def get_sandstorm_metrics() -> dict[str, Any]:
+    return state.sandstorm_metrics
+
+
+@app.get("/api/metrics/sandworm")
+def get_sandworm_metrics() -> dict[str, Any]:
+    return state.sandworm_metrics
+
+
+@app.get("/api/config/sandworm-physics")
+def get_sandworm_physics_config() -> dict[str, Any]:
+    return state.sandworm_physics_config
 
 
 @app.get("/api/dataset/summary")
