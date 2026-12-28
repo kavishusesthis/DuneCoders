@@ -15,6 +15,7 @@ from src.api.schemas import (
     SandstormPredictionRequest,
     SandstormPredictionResponse,
     SandwormPredictionRequest,
+    SandwormStepRequest,
     SensorNode,
     SpiceOptimizeRequest,
     SpicePredictionRequest,
@@ -135,6 +136,22 @@ def predict_sandworm(payload: SandwormPredictionRequest) -> dict[str, Any]:
             sensor_readings=readings,
             delta_t=payload.delta_t,
             use_tracker=payload.use_tracker,
+        )
+    except (ValueError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/sandworm/step")
+def step_sandworm(payload: SandwormStepRequest) -> dict[str, Any]:
+    try:
+        return state.step_sandworm_simulation(
+            scenario_label=payload.scenario_label,
+            delta_t=payload.delta_t,
+            speed=payload.speed,
+            attraction_strength=payload.attraction_strength,
+            random_turn_std_deg=payload.random_turn_std_deg,
+            buffer_cells=payload.buffer_cells,
+            seed=payload.seed,
         )
     except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

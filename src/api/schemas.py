@@ -113,6 +113,16 @@ class SandwormPredictionRequest(BaseModel):
     use_tracker: bool = True
 
 
+class SandwormStepRequest(BaseModel):
+    scenario_label: ScenarioLabel = "nominal"
+    delta_t: float = Field(default=1.0, gt=0.0)
+    speed: float = Field(default=1.8, gt=0.0)
+    attraction_strength: float = Field(default=0.35, ge=0.0, le=1.0)
+    random_turn_std_deg: float = Field(default=28.0, ge=0.0, le=180.0)
+    buffer_cells: int = Field(default=2, ge=0, le=5)
+    seed: int | None = None
+
+
 # ---------------------------------------------------------------------------
 # Optimization & Pathfinding
 # ---------------------------------------------------------------------------
@@ -201,3 +211,7 @@ class EnvironmentScenarioRequest(BaseModel):
     total_harvest_budget_tonnes: float = Field(default=100.0, ge=0.0)
     storm_throttle_threshold: float = Field(default=0.70, ge=0.0, le=1.0)
     seed: int | None = None
+
+
+
+

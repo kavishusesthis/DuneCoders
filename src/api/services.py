@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
+import random
 from pathlib import Path
 from typing import Any
 
@@ -179,6 +181,115 @@ def _annotate_water_status(optimization: dict[str, Any]) -> dict[str, Any]:
     return optimization
 
 
+def build_zone_exclusion_set(
+    grid_data: dict[str, Any],
+    buffer_cells: int = 2,
+) -> set[tuple[int, int]]:
+    """Return all grid cells belonging to BASE/S1-S5/E1-E5 plus a safety buffer."""
+    blocked: set[tuple[int, int]] = set()
+    for cell in grid_data.get("grid", []):
+        if cell.get("zone_id") is not None:
+            cx, cy = int(cell["x"]), int(cell["y"])
+            for dx in range(-buffer_cells, buffer_cells + 1):
+                for dy in range(-buffer_cells, buffer_cells + 1):
+                    blocked.add((cx + dx, cy + dy))
+
+    for fac in grid_data.get("facilities", {}).values():
+        for fx, fy in fac.get("cells", []):
+            for dx in range(-buffer_cells, buffer_cells + 1):
+                for dy in range(-buffer_cells, buffer_cells + 1):
+                    blocked.add((int(fx) + dx, int(fy) + dy))
+
+    return blocked
+
+
+def _find_clear_step(
+    wx: float,
+    wy: float,
+    heading_deg: float,
+    speed: float,
+    blocked_cells: set[tuple[int, int]],
+) -> tuple[tuple[float, float], float]:
+    candidate_offsets = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180]
+    for offset in candidate_offsets:
+        ang = (heading_deg + offset) % 360.0
+        rad = math.radians(ang)
+        nx = max(1.0, min(48.0, wx + speed * math.cos(rad)))
+        ny = max(1.0, min(48.0, wy + speed * math.sin(rad)))
+        if (round(nx), round(ny)) not in blocked_cells:
+            return (round(nx, 3), round(ny, 3)), round(ang, 2)
+
+    return (round(wx, 3), round(wy, 3)), round((heading_deg + 180.0) % 360.0, 2)
+
+
+def step_sandworm_toward_activity(
+    current_pos: tuple[float, float],
+    heading_deg: float,
+    zone_anchors: dict[str, tuple[int, int]],
+    zone_activity_weights: dict[str, float],
+    blocked_cells: set[tuple[int, int]],
+    *,
+    speed: float = 1.8,
+    attraction_strength: float = 0.35,
+    random_turn_std_deg: float = 28.0,
+    seed: int | None = None,
+) -> tuple[tuple[float, float], float]:
+    """Advance the sandworm with randomized drift biased toward active extraction zones."""
+    rng = random.Random(seed)
+    wx, wy = current_pos
+
+    zones = [z for z in zone_anchors if zone_activity_weights.get(z, 0.0) > 0]
+    if zones:
+        weights = [zone_activity_weights[z] for z in zones]
+        target_zone = rng.choices(zones, weights=weights, k=1)[0]
+        tx, ty = zone_anchors[target_zone]
+        target_angle = math.degrees(math.atan2(ty - wy, tx - wx))
+        diff = ((target_angle - heading_deg + 180.0) % 360.0) - 180.0
+        heading_deg = heading_deg + attraction_strength * diff
+
+    heading_deg = (heading_deg + rng.gauss(0.0, random_turn_std_deg)) % 360.0
+    return _find_clear_step(wx, wy, heading_deg, speed, blocked_cells)
+
+
+def generate_sensor_readings_for_worm(
+    worm_pos: tuple[float, float],
+    sensors: list[dict[str, Any]],
+    *,
+    time_s: float = 0.0,
+    seed: int | None = None,
+) -> list[dict[str, Any]]:
+    """Generate noisy 25-sensor readings matching sandworm_physics_config.json."""
+    rng = random.Random(seed)
+    wx, wy = worm_pos
+    readings: list[dict[str, Any]] = []
+
+    for s in sensors:
+        sx, sy = float(s["x"]), float(s["y"])
+        d = math.hypot(sx - wx, sy - wy)
+        base_signal = 100.0 * math.exp(-0.045 * d) / (1.0 + d / 8.0)
+        bg_noise = max(0.05, rng.gauss(2.2, 0.8))
+        signal = max(0.0, base_signal + rng.gauss(0.0, 0.8))
+        vibration = bg_noise + signal
+        acoustic = max(0.0, 0.72 * signal + rng.gauss(1.8, 0.6) + rng.gauss(0.0, 0.9))
+
+        readings.append(
+            {
+                "sensor_id": s["sensor_id"],
+                "zone_id": s.get("zone_id") or "OPEN_DESERT",
+                "x": sx,
+                "y": sy,
+                "row": int(s["row"]),
+                "col": int(s["col"]),
+                "background_noise": round(bg_noise, 4),
+                "vibration_reading": round(vibration, 4),
+                "signal_strength": round(signal, 4),
+                "acoustic_reading": round(acoustic, 4),
+                "time_s": time_s,
+            }
+        )
+    return readings
+
+
 class AppState:
     """Holds preloaded grid data, sensors, ML pipelines, contracts, metrics, and trackers."""
 
@@ -200,6 +311,9 @@ class AppState:
         self.sandworm_metrics: dict[str, Any] = {}
         self.sandworm_physics_config: dict[str, Any] = {}
         self.water_dataset_summary: dict[str, Any] = {}
+        self.worm_pos: tuple[float, float] = (12.0, 10.0)
+        self.worm_heading_deg: float = 45.0
+        self.worm_time_s: float = 0.0
 
     def load_all(self) -> None:
         if not DEFAULT_GRID_PATH.exists():
@@ -275,6 +389,60 @@ class AppState:
 
     def reset_sandworm_tracker(self) -> None:
         self.sandworm_tracker = SandwormTracker()
+        self.worm_pos = (12.0, 10.0)
+        self.worm_heading_deg = 45.0
+        self.worm_time_s = 0.0
+
+    def step_sandworm_simulation(
+        self,
+        scenario_label: str = "nominal",
+        delta_t: float = 1.0,
+        speed: float = 1.8,
+        attraction_strength: float = 0.35,
+        random_turn_std_deg: float = 28.0,
+        buffer_cells: int = 2,
+        seed: int | None = None,
+    ) -> dict[str, Any]:
+        blocked_cells = build_zone_exclusion_set(self.grid, buffer_cells=buffer_cells)
+        env = self.simulate_environment(scenario_label=scenario_label, seed=seed)
+        zones = self.grid.get("zones", {})
+        zone_anchors = {
+            zid: (int(zones[zid]["anchor"][0]), int(zones[zid]["anchor"][1]))
+            for zid in CANONICAL_EXTRACTION_IDS
+            if zid in zones
+        }
+        zone_weights = {
+            zid: float(env["predictions"]["spice_yield_tonnes_per_day"].get(zid, 1.0))
+            for zid in zone_anchors
+        }
+
+        self.worm_pos, self.worm_heading_deg = step_sandworm_toward_activity(
+            current_pos=self.worm_pos,
+            heading_deg=self.worm_heading_deg,
+            zone_anchors=zone_anchors,
+            zone_activity_weights=zone_weights,
+            blocked_cells=blocked_cells,
+            speed=speed,
+            attraction_strength=attraction_strength,
+            random_turn_std_deg=random_turn_std_deg,
+            seed=seed,
+        )
+        self.worm_time_s += delta_t
+
+        readings = generate_sensor_readings_for_worm(
+            worm_pos=self.worm_pos,
+            sensors=self.sensors,
+            time_s=self.worm_time_s,
+            seed=seed,
+        )
+        prediction = self.predict_sandworm(readings, delta_t=delta_t, use_tracker=True)
+        return {
+            "time_s": round(self.worm_time_s, 2),
+            "ground_truth_pos": {"x": self.worm_pos[0], "y": self.worm_pos[1]},
+            "heading_deg": self.worm_heading_deg,
+            "sensor_readings": readings,
+            "prediction": prediction,
+        }
 
     def simulate_water(
         self,
