@@ -5,6 +5,14 @@ from pydantic import BaseModel, Field
 
 SettlementId = Literal["S1", "S2", "S3", "S4", "S5"]
 ExtractionZoneId = Literal["E1", "E2", "E3", "E4", "E5"]
+ScenarioLabel = Literal[
+    "heatwave",
+    "sandstorm",
+    "dry_conditions",
+    "nominal",
+    "high_efficiency",
+    "high_recovery",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -106,7 +114,7 @@ class SandwormPredictionRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Optimization
+# Optimization & Pathfinding
 # ---------------------------------------------------------------------------
 class SettlementStateInput(BaseModel):
     settlement_id: SettlementId
@@ -138,6 +146,18 @@ class SpiceOptimizeRequest(BaseModel):
     zone_states: list[ZoneStateInput] = Field(..., min_length=1)
     total_harvest_budget_tonnes: float = Field(..., ge=0.0)
     storm_throttle_threshold: float = Field(default=0.70, ge=0.0, le=1.0)
+
+
+class PathOptimizeRequest(BaseModel):
+    start: str | dict[str, int]
+    goal: str | dict[str, int]
+    scenario_label: ScenarioLabel = "nominal"
+    seed: int | None = None
+    mode: Literal["fastest", "balanced", "safest"] = "balanced"
+    avoid_high_sandstorm: bool = False
+    avoid_high_sandworm: bool = True
+    zone_storm_overrides: dict[str, float] | None = None
+    sandworm_status: dict | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -176,14 +196,7 @@ class ZoneEnvironment(BaseModel):
 
 
 class EnvironmentScenarioRequest(BaseModel):
-    scenario_label: Literal[
-        "heatwave",
-        "sandstorm",
-        "dry_conditions",
-        "nominal",
-        "high_efficiency",
-        "high_recovery",
-    ] = "nominal"
+    scenario_label: ScenarioLabel = "nominal"
     total_available_reserves: float = Field(default=250000.0, ge=0.0)
     total_harvest_budget_tonnes: float = Field(default=100.0, ge=0.0)
     storm_throttle_threshold: float = Field(default=0.70, ge=0.0, le=1.0)
