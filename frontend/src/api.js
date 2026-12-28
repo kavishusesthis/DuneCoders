@@ -72,6 +72,7 @@ function readSandworm(raw, source) {
         approaching: z.approaching === true,
       })),
       worm: null,
+      raw: f, // the route planner needs the backend's own answer
     }
     if (here) {
       const next = cell(f.predicted_next_location)
@@ -99,7 +100,6 @@ function readSandworm(raw, source) {
 // Turns the backend responses into what the map and dashboard use.
 // If the backend renames a field, this is the only place to change.
 //   raw.grid, raw.sensors       = GET /api/grid and GET /api/sensors
-//   raw.routes                  = A* routes, not in the backend yet, see README.md
 //   everything else             = POST /api/environment/scenario
 export function normalise(raw) {
   const water = raw?.optimization?.water ?? raw?.water
@@ -185,9 +185,6 @@ export function normalise(raw) {
       type: s.sensor_type,
       ...cell(s),
     })),
-    routes: (raw.routes || [])
-      .map((r) => ({ id: r.id, path: cellList(r.path), blocked: cellList(r.blocked_cells) }))
-      .filter((r) => r.path.length > 1),
   }
 }
 
@@ -200,7 +197,12 @@ async function request(path, body) {
     options.body = JSON.stringify(body)
   }
   const response = await fetch(`${API_URL}${path}`, options)
-  if (!response.ok) throw new Error(`${path} answered with status ${response.status}`)
+  if (!response.ok) {
+    const error = new Error(`${path} answered with status ${response.status}`)
+    error.status = response.status
+    error.detail = await response.json().then((body) => body.detail, () => null)
+    throw error
+  }
   return response.json()
 }
 
@@ -263,12 +265,12 @@ const finishedEvents = new Map() // an event always gives the same answers, so i
 
 // Loaded separately, so the map does not have to wait for it.
 // `isWanted` tells whether the answer is still needed. If not, the result is null.
-export function loadSandworm(seed, isWanted) {
+export function loadSandworm(run, isWanted) {
   const job = wormQueue.then(async () => {
     if (!isWanted()) return null
     try {
       const { sensors } = await loadFixedParts()
-      const event = sensorReadings.events[seed % sensorReadings.events.length]
+      const event = sensorReadings.events[run]
       if (!finishedEvents.has(event.event_id)) {
         const result = await trackSandworm(sensors, event, isWanted)
         if (!result) return null
@@ -282,4 +284,48 @@ export function loadSandworm(seed, isWanted) {
   })
   wormQueue = job
   return job
+}
+
+const numberOrNull = (value) => (value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value))
+
+// Asks the A* planner for a route. `sandworm` is the latest sandworm answer, or null.
+export async function loadRoute({ start, goal, mode, avoidWorm, avoidStorm }, scenario, seed, sandworm) {
+  try {
+    const result = await request('/api/optimize/path', {
+      start,
+      goal,
+      mode,
+      scenario_label: scenario,
+      seed,
+      avoid_high_sandworm: avoidWorm,
+      avoid_high_sandstorm: avoidStorm,
+      sandworm_status: avoidWorm ? sandworm : null,
+    })
+    const path = cellList(result.path)
+    if (path.length < 2) return { route: null, error: result.warnings?.[0] || 'No route was found.' }
+    const metrics = result.metrics || {}
+    return {
+      error: null,
+      route: {
+        path,
+        shortest: cellList(result.baseline_path),
+        avoided: cellList(result.restricted_cells),
+        // The panel has its own sentence for `fallback_used`, so that warning would be shown twice.
+        warnings: (result.warnings || []).filter((text) => !text.startsWith('No fully safe path')),
+        metrics: {
+          cost: numberOrNull(metrics.total_cost),
+          length: numberOrNull(metrics.path_length_cells),
+          shortest: numberOrNull(metrics.baseline_length_cells),
+          detour: numberOrNull(metrics.detour_pct),
+          storm: numberOrNull(metrics.max_storm_intensity_on_path),
+          worm: numberOrNull(metrics.min_distance_to_sandworm),
+          fallback: metrics.fallback_used === true,
+        },
+      },
+    }
+  } catch (error) {
+    console.warn('Could not load a route:', error)
+    if (error.status === 404) return { route: null, error: 'This backend does not offer routes yet.' }
+    return { route: null, error: typeof error.detail === 'string' ? error.detail : 'The route could not be loaded.' }
+  }
 }
