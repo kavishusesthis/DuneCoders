@@ -6,6 +6,7 @@ import { heightAt, toWorld } from './terrainMath'
 
 const RISK_COLOR = { Low: '#f2d16b', Medium: '#ff9a3d', High: '#ff3b2f' }
 const SEGMENTS = 9
+const SPACING = 1 // distance between body segments, in cells
 
 // A circle that follows the ground, so hills don't hide it.
 function circlePoints(data, x, y, radius) {
@@ -28,7 +29,7 @@ function Body({ data, worm }) {
     if (!path.current || far) {
       // New event: lay the body out straight behind the head.
       const [dx, dy] = [Math.cos(worm.heading), Math.sin(worm.heading)]
-      path.current = Array.from({ length: SEGMENTS }, (_, i) => ({ x: worm.x - dx * i * 0.75, y: worm.y - dy * i * 0.75 }))
+      path.current = Array.from({ length: SEGMENTS }, (_, i) => ({ x: worm.x - dx * i * SPACING, y: worm.y - dy * i * SPACING }))
     }
     const body = path.current
     const step = 1 - Math.exp(-2.5 * Math.min(delta, 0.1))
@@ -39,9 +40,9 @@ function Body({ data, worm }) {
       const dx = body[i].x - body[i - 1].x
       const dy = body[i].y - body[i - 1].y
       const distance = Math.hypot(dx, dy) || 1
-      if (distance > 0.75) {
-        body[i].x = body[i - 1].x + (dx / distance) * 0.75
-        body[i].y = body[i - 1].y + (dy / distance) * 0.75
+      if (distance > SPACING) {
+        body[i].x = body[i - 1].x + (dx / distance) * SPACING
+        body[i].y = body[i - 1].y + (dy / distance) * SPACING
       }
     }
     const half = (data.size - 1) / 2
@@ -53,7 +54,7 @@ function Body({ data, worm }) {
   })
 
   return Array.from({ length: SEGMENTS }, (_, i) => (
-    <mesh key={i} ref={(mesh) => (parts.current[i] = mesh)} castShadow scale={1.05 - i * 0.085}>
+    <mesh key={i} ref={(mesh) => (parts.current[i] = mesh)} castShadow scale={1.4 - i * 0.11}>
       <sphereGeometry args={[1, 20, 14]} />
       <meshStandardMaterial color={i % 2 ? '#6e4a37' : '#8b6047'} roughness={0.85} />
     </mesh>

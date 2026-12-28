@@ -9,6 +9,7 @@ import SandwormLayer from './SandwormLayer'
 import SensorLayer from './SensorLayer'
 import StormLayer from './StormLayer'
 import Terrain from './Terrain'
+import { OBJECT_SIZE } from './Marker'
 import { LabelOverlay, LabelTracker } from './Labels'
 import SpiceLayer, { columnHeight } from './SpiceLayer'
 import { Settlements, WaterLayer } from './WaterLayer'
@@ -36,13 +37,13 @@ function buildLabels(data, layers, selectedId, readings, worm) {
     ...strongest.map((s) => ({ ...make(s, 'sensor', 4, s.id), optional: true })),
   ]
   return [
-    ...data.settlements.map((s) => make(s, 'settlement', 3)),
-    ...(layers.water ? data.facilities.map((f) => make(f, 'water', 3.2)) : []),
+    ...data.settlements.map((s) => make(s, 'settlement', 2.4 * OBJECT_SIZE)),
+    ...(layers.water ? data.facilities.map((f) => make(f, 'water', 2.7 * OBJECT_SIZE)) : []),
     ...(layers.spice
-      ? data.zones.map((z) => make(z, 'spice', columnHeight(data, z) + 1, `#${z.priority} ${z.name}`))
+      ? data.zones.map((z) => make(z, 'spice', columnHeight(data, z) * OBJECT_SIZE + 1, `#${z.priority} ${z.name}`))
       : []),
     ...(layers.sensors ? sensorLabels : []),
-    ...(worm ? [make({ ...worm, id: 'worm' }, 'danger', 3.2, 'Sandworm')] : []),
+    ...(worm ? [make({ ...worm, id: 'worm' }, 'danger', 3.6, 'Sandworm')] : []),
     ...(worm?.next ? [{ ...make({ ...worm.next, id: 'worm-next' }, 'danger', 0.3, 'Next'), optional: true }] : []),
   ]
 }

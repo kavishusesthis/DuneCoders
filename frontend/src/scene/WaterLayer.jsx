@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import * as THREE from 'three'
-import Marker from './Marker'
+import Marker, { OBJECT_SIZE } from './Marker'
 import { toWorld } from './terrainMath'
 
 // Domed buildings. Higher demand means a bigger settlement.
@@ -107,7 +107,7 @@ export function WaterLayer({ data, selectedId, onSelect }) {
     if (!base) return []
     return data.settlements
       .filter((s) => s.allocated > 0)
-      .map((s) => ({ id: s.id, from: toWorld(data, base.x, base.y, 2), to: toWorld(data, s.x, s.y, 1) }))
+      .map((s) => ({ id: s.id, from: toWorld(data, base.x, base.y, 2 * OBJECT_SIZE), to: toWorld(data, s.x, s.y, OBJECT_SIZE) }))
   }, [data])
   return (
     <group>
