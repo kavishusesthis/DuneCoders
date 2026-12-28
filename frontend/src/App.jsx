@@ -64,8 +64,8 @@ export default function App() {
   // The sandworm event only depends on the seed, not on the scenario.
   useEffect(() => {
     let current = true
-    loadSandworm(seed).then((result) => {
-      if (!current) return
+    loadSandworm(seed, () => current).then((result) => {
+      if (!current || !result) return
       setEvent(result)
       setMoment(0)
     })

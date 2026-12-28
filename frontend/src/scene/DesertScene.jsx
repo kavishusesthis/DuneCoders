@@ -15,6 +15,9 @@ import { Settlements, WaterLayer } from './WaterLayer'
 import { lookFor } from './looks'
 import { toWorld } from './terrainMath'
 
+const STRONG_SIGNAL = 0.45
+const MAX_SENSOR_LABELS = 3
+
 function buildLabels(data, layers, selectedId, readings, worm) {
   const make = (item, kind, height, text = item.name) => ({
     id: item.id,
@@ -22,16 +25,25 @@ function buildLabels(data, layers, selectedId, readings, worm) {
     text,
     position: toWorld(data, item.x, item.y, height),
   })
+  // 25 sensor names would cover the map. Only the selected sensor and the ones with the
+  // strongest signals are named, and only where there is room.
+  const strongest = data.sensors
+    .filter((s) => s.id !== selectedId && readings[s.id] > STRONG_SIGNAL)
+    .sort((a, b) => readings[b.id] - readings[a.id])
+    .slice(0, MAX_SENSOR_LABELS)
+  const sensorLabels = [
+    ...data.sensors.filter((s) => s.id === selectedId).map((s) => make(s, 'sensor', 4, s.id)),
+    ...strongest.map((s) => ({ ...make(s, 'sensor', 4, s.id), optional: true })),
+  ]
   return [
     ...data.settlements.map((s) => make(s, 'settlement', 3)),
     ...(layers.water ? data.facilities.map((f) => make(f, 'water', 3.2)) : []),
     ...(layers.spice
       ? data.zones.map((z) => make(z, 'spice', columnHeight(data, z) + 1, `#${z.priority} ${z.name}`))
       : []),
-    // 25 sensor names would cover the map, so only active ones are labelled.
-    ...(layers.sensors ? data.sensors.filter((s) => s.id === selectedId || readings[s.id] > 0.45).map((s) => make(s, 'sensor', 4, s.id)) : []),
+    ...(layers.sensors ? sensorLabels : []),
     ...(worm ? [make({ ...worm, id: 'worm' }, 'danger', 3.2, 'Sandworm')] : []),
-    ...(worm?.next ? [make({ ...worm.next, id: 'worm-next' }, 'danger', 0.3, 'Next')] : []),
+    ...(worm?.next ? [{ ...make({ ...worm.next, id: 'worm-next' }, 'danger', 0.3, 'Next'), optional: true }] : []),
   ]
 }
 
@@ -59,7 +71,7 @@ export default function DesertScene({ data, layers, readings, worm, selected, on
         {layers.sensors && <SensorLayer data={data} readings={readings} selectedId={selectedId} onSelect={onSelect} />}
         {worm && <SandwormLayer data={data} worm={worm} />}
         {layers.routes && <RouteLayer data={data} />}
-        <LabelTracker labels={labels} elements={labelElements} />
+        <LabelTracker labels={labels} elements={labelElements} selectedId={selectedId} />
 
         <CameraControls data={data} target={target} resetCount={resetCount} />
       </Canvas>

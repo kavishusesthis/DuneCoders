@@ -15,8 +15,8 @@ export default function Atmosphere({ look, storm }) {
       sky: new THREE.Color(look.sky).lerp(HAZE, storm * 0.6),
       sun: new THREE.Color(look.sun),
       // A stronger storm brings the haze closer.
-      near: mix(58, 26, storm),
-      far: mix(150, 100, storm),
+      near: mix(72, 38, storm),
+      far: mix(170, 122, storm),
     }),
     [look, storm],
   )

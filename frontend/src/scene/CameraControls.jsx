@@ -4,7 +4,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { groundHeight } from './terrainMath'
 
-export const START_VIEW = [16, 38, 48]
+export const START_VIEW = [17, 45, 56]
 
 // Drag to turn, right-drag to move, scroll to zoom. Selecting something glides over to it.
 export default function CameraControls({ data, target, resetCount }) {
@@ -58,8 +58,8 @@ export default function CameraControls({ data, target, resetCount }) {
       ref={controls}
       makeDefault
       enableDamping
-      minDistance={10}
-      maxDistance={75}
+      minDistance={18}
+      maxDistance={92}
       maxPolarAngle={1.32}
       onStart={stop}
     />

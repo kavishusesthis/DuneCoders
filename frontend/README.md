@@ -43,7 +43,7 @@ The badge at the top shows which data is on screen:
 | `GET /api/grid` | Terrain, names and positions |
 | `GET /api/sensors` | Vibration sensor positions |
 | `POST /api/environment/scenario` | Weather, storm intensity, predictions and both optimizers |
-| `GET /api/simulate/sandworm` | Sandworm detection, location, movement and alerts |
+| `POST /api/predict/sandworm`, `POST /api/sandworm/tracker/reset` | Sandworm detection, location, movement and alerts |
 
 The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set at the top of `src/api.js`.
 
@@ -61,11 +61,14 @@ The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set
 
 ## Sandworm
 
-`GET /api/simulate/sandworm?seed=42` returns one event as a list of moments, each being the result of
-`predict_sandworm_status()`. The map plays them one after another. If the endpoint is missing, the app
-plays a saved run of the same model (`src/data/sampleSandworm.json`) and says so on screen.
+The app sends recorded sensor readings (`src/data/sensorReadings.json`) to `POST /api/predict/sandworm`,
+one moment at a time, and plays the answers one after another. The readings come from seven simulated
+events that were held out when the model was trained. The true sandworm position is never sent.
 
-The endpoint only uses events that were held out when the model was trained.
+`POST /api/sandworm/tracker/reset` is called before each event. The backend has one shared tracker, so
+two open browser tabs that load at the same time can disturb each other. Refresh the page if that happens.
+
+If the endpoint does not answer, the app plays a saved run of the same model and says so on screen.
 The sandworm does not depend on the chosen weather scenario.
 
 ## A* routes
@@ -101,7 +104,7 @@ The map can draw routes, but the backend does not send any yet. To switch them o
 | `src/scene/SpiceLayer.jsx` | Spice columns and harvesters |
 | `src/scene/SensorLayer.jsx` | Sensors and vibration waves |
 | `src/scene/SandwormLayer.jsx`, `RouteLayer.jsx` | Sandworm tracking and A* routes |
-| `src/scene/Marker.jsx`, `Labels.jsx` | Clicking, and name tags on the map |
+| `src/scene/Marker.jsx`, `Labels.jsx` | Clicking, and name tags that avoid each other |
 | `src/scene/terrainMath.js` | Smooths the terrain and turns grid positions into 3D positions |
 | `src/components/` | Scenario panel, side panel, details and threats |
 | `src/styles.css` | All colours and layout |
