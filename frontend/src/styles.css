@@ -302,6 +302,84 @@ ul {
   opacity: 1;
 }
 
+/* Route planner */
+.route {
+  display: grid;
+  gap: 12px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.field select {
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: #fffaf2;
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--paper-deep);
+}
+
+.modes button {
+  padding: 9px 4px;
+  border: 0;
+  background: none;
+}
+
+.modes button[aria-pressed='true'] {
+  background: #2f62ff;
+  color: #fff;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.check input {
+  width: 17px;
+  height: 17px;
+  accent-color: #2f62ff;
+}
+
+.route-key {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.route-key li::before {
+  content: '';
+  display: inline-block;
+  width: 26px;
+  margin-right: 10px;
+  vertical-align: middle;
+  border-top: 5px solid #2f62ff;
+}
+
+.route-key .shortest::before {
+  border-top: 2px dashed var(--ink-soft);
+}
+
+.route-key .avoided::before {
+  border-top: 12px solid #ffb469;
+}
+
 /* Threats */
 .threats {
   display: grid;
@@ -477,7 +555,7 @@ dt {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   border-bottom: 1px solid var(--line);
 }
 

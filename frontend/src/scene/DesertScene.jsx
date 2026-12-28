@@ -52,7 +52,7 @@ function buildLabels(data, layers, selectedId, readings, worm) {
   ]
 }
 
-export default function DesertScene({ data, layers, readings, worm, selected, onSelect, resetCount, danger, arrived, onArrive }) {
+export default function DesertScene({ data, layers, readings, worm, route, selected, onSelect, resetCount, danger, arrived, onArrive }) {
   const labelElements = useRef({})
   const [quality, setQuality] = useState(2)
   const look = lookFor(data.scenario)
@@ -76,7 +76,7 @@ export default function DesertScene({ data, layers, readings, worm, selected, on
         {layers.storm && <StormLayer data={data} />}
         {layers.sensors && <SensorLayer data={data} readings={readings} selectedId={selectedId} onSelect={onSelect} />}
         {worm && <SandwormLayer data={data} worm={worm} />}
-        {layers.routes && <RouteLayer data={data} />}
+        {route && <RouteLayer data={data} route={route} />}
         <LabelTracker labels={labels} elements={labelElements} selectedId={selectedId} />
 
         {quality > 0 && <Effects shimmer={look.shimmer} temperature={data.weather.temperature} danger={danger} />}

@@ -1,5 +1,6 @@
 import { Bar } from './Bar'
 import DetailPanel from './DetailPanel'
+import RoutePanel from './RoutePanel'
 import ThreatPanel from './ThreatPanel'
 import { SPICE_STATUS, TARGET_DAYS, WATER_STATUS, litres, tonnes } from './helpers'
 
@@ -51,7 +52,7 @@ function SpiceList({ zones, selectedId, onSelect }) {
   )
 }
 
-export default function Dashboard({ data, tab, onTab, selected, onSelect, sandworm }) {
+export default function Dashboard({ data, tab, onTab, selected, onSelect, sandworm, routing }) {
   const demand = data.settlements.reduce((sum, s) => sum + s.demand, 0)
   const remaining = data.facilities.reduce((sum, f) => sum + f.remaining, 0)
   const totalYield = data.zones.reduce((sum, z) => sum + z.predictedYield, 0)
@@ -73,7 +74,7 @@ export default function Dashboard({ data, tab, onTab, selected, onSelect, sandwo
         </div>
       </dl>
 
-      {selected && <DetailPanel item={selected} onClose={() => onSelect(null)} />}
+      {selected && tab !== 'route' && <DetailPanel item={selected} onClose={() => onSelect(null)} />}
 
       <div className="tabs">
         <button aria-pressed={tab === 'water'} onClick={() => onTab('water')}>
@@ -85,9 +86,13 @@ export default function Dashboard({ data, tab, onTab, selected, onSelect, sandwo
         <button aria-pressed={tab === 'threats'} onClick={() => onTab('threats')}>
           Threats
         </button>
+        <button aria-pressed={tab === 'route'} onClick={() => onTab('route')}>
+          Route
+        </button>
       </div>
       {tab === 'water' && <WaterList data={data} selectedId={selected?.id} onSelect={onSelect} />}
       {tab === 'spice' && <SpiceList zones={data.zones} selectedId={selected?.id} onSelect={onSelect} />}
+      {tab === 'route' && <RoutePanel data={data} {...routing} />}
       {tab === 'threats' && (
         <ThreatPanel
           data={data}

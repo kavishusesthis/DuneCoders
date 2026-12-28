@@ -11,10 +11,11 @@ const RINGS = 96
 const SIDES = 22
 const GRAINS = 260
 
+// The body and head stay inside the 2 cells that the sandworm keeps away from buildings.
 // Thickness along the body: open mouth, thick neck, thin tail, with raised armour bands.
 function thickness(t) {
-  const body = 1.45 * Math.sqrt(Math.max(0, 1 - t)) * (0.82 + 0.18 * Math.cos(t * 2))
-  const mouth = 0.22 * Math.exp(-((t / 0.03) ** 2))
+  const body = 1.25 * Math.sqrt(Math.max(0, 1 - t)) * (0.82 + 0.18 * Math.cos(t * 2))
+  const mouth = 0.15 * Math.exp(-((t / 0.03) ** 2))
   const band = 1 + 0.11 * Math.abs(Math.sin(t * Math.PI * 13)) ** 0.6
   return Math.max(0.05, (body + mouth) * band)
 }
@@ -173,7 +174,7 @@ export default function SandwormBody({ data, worm }) {
       <mesh geometry={geometry} castShadow frustumCulled={false} raycast={() => null}>
         <meshStandardMaterial vertexColors roughness={0.9} side={THREE.DoubleSide} />
       </mesh>
-      <group ref={head}>
+      <group ref={head} scale={0.85}>
         {/* Thick lip around the open mouth, and a glowing throat */}
         <mesh castShadow>
           <torusGeometry args={[1.45, 0.3, 14, 32]} />

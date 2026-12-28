@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadSandworm, loadState, normalise } from './api'
+import { useRoute } from './useRoute'
+import { firstRun, otherRun } from './wormRuns'
 import Dashboard from './components/Dashboard'
 import ScenarioPanel from './components/ScenarioPanel'
 import DesertScene from './scene/DesertScene'
@@ -8,7 +10,7 @@ import './styles.css'
 const FIRST_SEED = 42
 const FRAME_MS = 2000 // the readings are 2 seconds apart, so this plays at real speed
 const CLOSE_CELLS = 5 // the screen shakes when the sandworm is this close to a spice zone
-const END_PAUSE = 2 // moments to wait before the event starts again
+const END_PAUSE = 1 // moments to wait before the next run starts
 
 const NO_READINGS = {}
 
@@ -23,7 +25,7 @@ const LAYER_NAMES = {
   storm: 'Storm map',
   sensors: 'Sensors',
   sandworm: 'Sandworm',
-  routes: 'Routes',
+  route: 'Route',
 }
 
 export default function App() {
@@ -31,6 +33,8 @@ export default function App() {
   const [scenario, setScenario] = useState('nominal')
   const [seed, setSeed] = useState(FIRST_SEED)
   const [event, setEvent] = useState(null)
+  const [run, setRun] = useState(firstRun) // which recorded sandworm run is playing
+  const upcomingRun = useRef(null)
   const [moment, setMoment] = useState(0)
   const [playing, setPlaying] = useState(true)
   const [arrived, setArrived] = useState(false) // the opening camera move is over
@@ -41,7 +45,15 @@ export default function App() {
     storm: false,
     sensors: false,
     sandworm: true,
-    routes: true,
+    route: true,
+  })
+  const [routeOptions, setRouteOptions] = useState({
+    wanted: false, // becomes true when the Route tab is opened
+    start: 'BASE',
+    goal: 'E1',
+    mode: 'balanced',
+    avoidWorm: true,
+    avoidStorm: false,
   })
   const [tab, setTab] = useState('water')
   const [selectedId, setSelectedId] = useState(null)
@@ -64,25 +76,40 @@ export default function App() {
     load('nominal', FIRST_SEED)
   }, [load])
 
-  // The sandworm event only depends on the seed, not on the scenario.
+  // The sandworm does not depend on the scenario.
   useEffect(() => {
     let current = true
-    loadSandworm(seed, () => current).then((result) => {
+    loadSandworm(run, () => current).then((result) => {
       if (!current || !result) return
-      setEvent(result)
+      setEvent({ ...result, run })
       setMoment(0)
+      // Load the following run while this one plays, so there is no waiting between them.
+      upcomingRun.current = otherRun(run)
+      if (result.source === 'live') loadSandworm(upcomingRun.current, () => true)
     })
     return () => {
       current = false
     }
-  }, [seed, connected])
+  }, [run, connected])
 
   const momentCount = event?.frames.length || 0
+  const lastMoment = momentCount + END_PAUSE
   useEffect(() => {
     if (!playing || !arrived || momentCount === 0) return
-    const timer = setInterval(() => setMoment((m) => (m + 1) % (momentCount + END_PAUSE)), FRAME_MS)
+    const timer = setInterval(() => setMoment((m) => Math.min(m + 1, lastMoment)), FRAME_MS)
     return () => clearInterval(timer)
-  }, [playing, arrived, momentCount])
+  }, [playing, arrived, momentCount, lastMoment])
+
+  const goToNextRun = useCallback(() => {
+    setRun((now) => (upcomingRun.current === null || upcomingRun.current === now ? otherRun(now) : upcomingRun.current))
+  }, [])
+
+  // When a run is over, continue with a different one. The last picture stays until it has loaded.
+  const isOver = momentCount > 0 && moment >= lastMoment && event.run === run
+  useEffect(() => {
+    if (isOver) goToNextRun()
+  }, [isOver, goToNextRun])
+
   const frame = event?.frames[Math.min(moment, momentCount - 1)] || null
 
   const data = useMemo(() => (state ? normalise(state.raw) : null), [state])
@@ -99,6 +126,15 @@ export default function App() {
     return Object.fromEntries(tagged.map((item) => [item.id, item]))
   }, [data])
 
+  const { route, error: routeError } = useRoute({
+    options: routeOptions,
+    scenario: data?.scenario,
+    seed,
+    // Only the sandworm changes from moment to moment, so without it one request is enough.
+    sandworm: routeOptions.avoidWorm && frame?.worm ? frame.raw : null,
+    connected,
+  })
+
   if (!data) return <p className="loading">Loading the desert…</p>
 
   const picked = items[selectedId]
@@ -114,18 +150,28 @@ export default function App() {
   const refresh = () => {
     const next = connected ? Math.floor(Math.random() * 100000) : FIRST_SEED
     setSeed(next)
+    goToNextRun()
     load(scenario, next)
   }
 
   const chooseTab = (next) => {
     setTab(next)
     // The storm map and sensors belong with the threats, so they are shown when that tab opens.
+    if (next === 'route') {
+      setRouteOptions((current) => ({ ...current, wanted: true }))
+      setLayers((current) => ({ ...current, route: true }))
+    }
     if (next === 'threats') setLayers((current) => ({ ...current, storm: true, sensors: true, sandworm: true }))
   }
 
   const select = (id) => {
     setSelectedId(id)
     const kind = items[id]?.kind
+    if (tab === 'route') {
+      // On the Route tab, clicking a place makes it the destination.
+      if (kind && kind !== 'sensor') setRouteOptions((current) => ({ ...current, goal: id }))
+      return
+    }
     if (kind === 'settlement' || kind === 'facility') setTab('water')
     if (kind === 'zone') {
       // Stay on Threats if that is where the zone was picked.
@@ -142,7 +188,7 @@ export default function App() {
     setResetCount((n) => n + 1)
   }
 
-  const available = Object.keys(LAYER_NAMES).filter((name) => name !== 'routes' || data.routes.length > 0)
+  const available = Object.keys(LAYER_NAMES).filter((name) => name !== 'route' || route)
 
   return (
     <div className="app">
@@ -160,6 +206,7 @@ export default function App() {
           layers={layers}
           readings={frame?.readings || NO_READINGS}
           worm={worm}
+          route={layers.route ? route : null}
           selected={selected}
           onSelect={select}
           resetCount={resetCount}
@@ -201,6 +248,7 @@ export default function App() {
         onTab={chooseTab}
         selected={selected}
         onSelect={select}
+        routing={{ options: routeOptions, onChange: setRouteOptions, route, error: routeError, connected }}
         sandworm={{ frame, source: event?.source, playing, onPlay: () => setPlaying(!playing) }}
       />
     </div>
