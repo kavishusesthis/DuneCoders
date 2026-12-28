@@ -70,6 +70,41 @@ class SpicePredictionResponse(BaseModel):
     unit: str = "tonnes/day"
 
 
+class SandstormPredictionRequest(BaseModel):
+    zone_id: ExtractionZoneId
+    temperature: float
+    wind_speed: float = Field(..., ge=0.0)
+    moisture: float = Field(..., ge=0.0, le=100.0)
+
+
+class SandstormPredictionResponse(BaseModel):
+    zone_id: ExtractionZoneId
+    sandstorm_intensity: float = Field(..., ge=0.0, le=1.0)
+    risk_level: Literal["Low", "Medium", "High"]
+
+
+class SandwormSensorReading(BaseModel):
+    sensor_id: str | None = None
+    zone_id: str | None = None
+    zone_name: str | None = None
+    x: float | None = None
+    y: float | None = None
+    row: int | None = None
+    col: int | None = None
+    background_noise: float = 0.0
+    vibration_reading: float | None = None
+    signal_strength: float | None = None
+    acoustic_reading: float = 0.0
+    arrival_time_s: float | None = None
+    time_s: float | None = None
+
+
+class SandwormPredictionRequest(BaseModel):
+    sensor_readings: list[SandwormSensorReading] = Field(..., min_length=1)
+    delta_t: float = Field(default=1.0, gt=0.0)
+    use_tracker: bool = True
+
+
 # ---------------------------------------------------------------------------
 # Optimization
 # ---------------------------------------------------------------------------
