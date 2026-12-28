@@ -28,14 +28,14 @@ function Waves({ reading }) {
 export default function SensorLayer({ data, readings, selectedId, onSelect }) {
   return data.sensors.map((s) => (
     <group key={s.id}>
-      <Marker position={toWorld(data, s.x, s.y)} selected={selectedId === s.id} onSelect={() => onSelect(s.id)}>
+      <Marker size={1.1} position={toWorld(data, s.x, s.y)} selected={selectedId === s.id} onSelect={() => onSelect(s.id)}>
         <mesh position={[0, 1.4, 0]}>
           <cylinderGeometry args={[0.07, 0.1, 2.8, 8]} />
           <meshStandardMaterial color="#3b3f36" />
         </mesh>
         <mesh position={[0, 2.95, 0]}>
           <octahedronGeometry args={[0.34]} />
-          <meshStandardMaterial color="#b8f36b" emissive="#6fae1f" emissiveIntensity={0.8} />
+          <meshStandardMaterial color="#b8f36b" emissive="#6fae1f" emissiveIntensity={3.5} />
         </mesh>
       </Marker>
       {readings[s.id] > ACTIVE && (

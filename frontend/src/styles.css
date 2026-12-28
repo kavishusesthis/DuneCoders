@@ -140,6 +140,7 @@ ul {
 }
 
 .label-overlay {
+  transition: opacity 0.6s;
   position: absolute;
   inset: 0;
   overflow: hidden;
@@ -166,6 +167,11 @@ ul {
 
 .map-label.spice {
   background: #a83a08;
+}
+
+.map-label.minor {
+  padding: 1px 6px;
+  font-size: 11px;
 }
 
 .map-label.sensor {
@@ -281,6 +287,19 @@ ul {
   padding: 5px 10px;
   border-radius: 6px;
   background: rgb(43 26 18 / 72%);
+}
+
+.danger-edge {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+  box-shadow: inset 0 0 80px 2px rgb(200 20 5 / 55%);
+}
+
+.danger-edge.on {
+  opacity: 1;
 }
 
 /* Threats */

@@ -43,9 +43,14 @@ The badge at the top shows which data is on screen:
 | `GET /api/grid` | Terrain, names and positions |
 | `GET /api/sensors` | Vibration sensor positions |
 | `POST /api/environment/scenario` | Weather, storm intensity, predictions and both optimizers |
-| `GET /api/simulate/sandworm` | Sandworm detection, location, movement and alerts |
+| `POST /api/predict/sandworm`, `POST /api/sandworm/tracker/reset` | Sandworm detection, location, movement and alerts |
 
 The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set at the top of `src/api.js`.
+
+## Slow computer or recording a video
+
+If the picture runs slowly, the app first lowers the sharpness and then turns the glow off. To keep all
+effects on, for example when recording, open http://localhost:5173/?quality=high.
 
 ## What is real and what is styling
 
@@ -53,6 +58,8 @@ The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set
 - The backend gives storm values for ten places. The storm map estimates the cells between them.
 - Lighting, sand colour, heat shimmer and ground cracks are a fixed look for each scenario (`src/scene/looks.js`).
 - "Visibility" is our own wording for the storm level. It is not a separate prediction.
+- Rocks, cliffs, the sky and the glow are decoration. They are not in the grid data.
+- The screen shakes and turns red at the edges when the sandworm is within 5 cells of a spice zone.
 - The desert around the 50 × 50 map is scenery. It has no data behind it.
 - The heights in `hero_grid.json` are random for each cell, so the frontend smooths them for display.
 
@@ -61,11 +68,14 @@ The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set
 
 ## Sandworm
 
-`GET /api/simulate/sandworm?seed=42` returns one event as a list of moments, each being the result of
-`predict_sandworm_status()`. The map plays them one after another. If the endpoint is missing, the app
-plays a saved run of the same model (`src/data/sampleSandworm.json`) and says so on screen.
+The app sends recorded sensor readings (`src/data/sensorReadings.json`) to `POST /api/predict/sandworm`,
+one moment at a time, and plays the answers one after another. The readings come from seven simulated
+events that were held out when the model was trained. The true sandworm position is never sent.
 
-The endpoint only uses events that were held out when the model was trained.
+`POST /api/sandworm/tracker/reset` is called before each event. The backend has one shared tracker, so
+two open browser tabs that load at the same time can disturb each other. Refresh the page if that happens.
+
+If the endpoint does not answer, the app plays a saved run of the same model and says so on screen.
 The sandworm does not depend on the chosen weather scenario.
 
 ## A* routes
@@ -90,18 +100,21 @@ The map can draw routes, but the backend does not send any yet. To switch them o
 | `src/api.js` | Calls the backend and prepares the data. Also holds the water, spice and storm settings |
 | `src/data/` | Saved model runs shown without a backend |
 | `src/scene/DesertScene.jsx` | Camera and all 3D parts |
-| `src/scene/CameraControls.jsx` | Turning, moving and zooming the map, and gliding to what is clicked |
+| `src/scene/CameraControls.jsx` | Turning, moving and zooming the map, and gliding to what is clicked. Fits the map to the screen at the start |
 | `src/scene/looks.js` | The list of scenarios and how each one looks |
 | `src/scene/Atmosphere.jsx` | Sky, sun and haze |
 | `src/scene/Dust.jsx` | Moving dust and dust clouds |
-| `src/scene/HeatShimmer.jsx` | Heatwave distortion |
+| `src/scene/Effects.jsx` | Glow, heatwave distortion and the shake when the sandworm is close |
+| `src/scene/Sky.jsx` | Sunset sky |
+| `src/scene/Scenery.jsx` | Rocks and cliffs |
+| `src/scene/SettlementModel.jsx`, `SandwormBody.jsx` | Detailed 3D models |
 | `src/scene/stormField.js`, `StormLayer.jsx` | Storm map values and wind arrows |
 | `src/scene/Terrain.jsx` | Dunes, storm map colours and ground cracks |
 | `src/scene/WaterLayer.jsx` | Settlements, water tank and flow lines |
 | `src/scene/SpiceLayer.jsx` | Spice columns and harvesters |
 | `src/scene/SensorLayer.jsx` | Sensors and vibration waves |
 | `src/scene/SandwormLayer.jsx`, `RouteLayer.jsx` | Sandworm tracking and A* routes |
-| `src/scene/Marker.jsx`, `Labels.jsx` | Clicking, and name tags on the map |
+| `src/scene/Marker.jsx`, `Labels.jsx` | Clicking, and name tags that avoid each other |
 | `src/scene/terrainMath.js` | Smooths the terrain and turns grid positions into 3D positions |
 | `src/components/` | Scenario panel, side panel, details and threats |
 | `src/styles.css` | All colours and layout |

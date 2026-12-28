@@ -49,7 +49,7 @@ function Sandworm({ frame, source, playing, onPlay }) {
           <Facts
             rows={frame.zones.map((z) => [
               z.name,
-              `${z.distance.toFixed(0)} cells, ${z.risk.toLowerCase()}${z.risk === 'Safe' ? '' : ' risk'}`,
+              `${z.distance.toFixed(0)} ${z.distance.toFixed(0) === '1' ? 'cell' : 'cells'}, ${z.risk.toLowerCase()}${z.risk === 'Safe' ? '' : ' risk'}`,
             ])}
           />
         </>

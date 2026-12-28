@@ -23,7 +23,7 @@ export default function StormLayer({ data }) {
           const [x, z] = windVector(p.weather.windDirection)
           return {
             id: p.id,
-            position: toWorld(data, Math.min(data.size - 3, p.x + 2.8), p.y, 1.6),
+            position: toWorld(data, Math.min(data.size - 3, p.x + 3.6), p.y, 1.6),
             turn: Math.atan2(-z, x),
             length: 0.9 + Math.min(1.6, p.weather.windKmh / 40),
           }
