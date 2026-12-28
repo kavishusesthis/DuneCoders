@@ -3,7 +3,7 @@
 import sample from './sampleState.json'
 // One real run of the sandworm model and tracker, on an event it was not trained on.
 import savedSandworm from './sampleSandworm.json'
-// Sensor readings of seven simulated events that the sandworm model was not trained on.
+// Sensor readings of twelve simulated runs that the sandworm model was not trained on.
 import sensorReadings from './sensorReadings.json'
 
 export { savedSandworm, sensorReadings }

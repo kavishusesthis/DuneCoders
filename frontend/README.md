@@ -43,6 +43,7 @@ The badge at the top shows which data is on screen:
 | `GET /api/grid` | Terrain, names and positions |
 | `GET /api/sensors` | Vibration sensor positions |
 | `POST /api/environment/scenario` | Weather, storm intensity, predictions and both optimizers |
+| `POST /api/optimize/path` | A* routes |
 | `POST /api/predict/sandworm`, `POST /api/sandworm/tracker/reset` | Sandworm detection, location, movement and alerts |
 
 The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set at the top of `src/api.js`.
@@ -69,8 +70,16 @@ effects on, for example when recording, open http://localhost:5173/?quality=high
 ## Sandworm
 
 The app sends recorded sensor readings (`src/data/sensorReadings.json`) to `POST /api/predict/sandworm`,
-one moment at a time, and plays the answers one after another. The readings come from seven simulated
-events that were held out when the model was trained. The true sandworm position is never sent.
+one moment at a time, and plays the answers one after another. The true sandworm position is never sent.
+
+There are twelve runs. A random one starts when the page opens, and another follows when it ends. Add
+`?run=1` to `?run=12` to the address to start with a certain run. For a recording, use
+http://localhost:5173/?quality=high&run=1.
+
+The runs were made with `src/analytics/generate_sandworm_dataset.py`, using its zone exclusion with
+`--buffer-cells 4`. The `cells` of the zones were left out of the grid file for this, so the sandworm keeps
+at least 4 cells away from the centre of each settlement, spice zone and the base. With the full zones, 90%
+of the map is blocked and the sandworm only circles in small gaps. The runs are not part of the training data.
 
 `POST /api/sandworm/tracker/reset` is called before each event. The backend has one shared tracker, so
 two open browser tabs that load at the same time can disturb each other. Refresh the page if that happens.
@@ -78,19 +87,13 @@ two open browser tabs that load at the same time can disturb each other. Refresh
 If the endpoint does not answer, the app plays a saved run of the same model and says so on screen.
 The sandworm does not depend on the chosen weather scenario.
 
-## A* routes
+## Routes
 
-The map can draw routes, but the backend does not send any yet. To switch them on, add this to the
-`POST /api/environment/scenario` response:
+The Route tab asks `POST /api/optimize/path` for a route with the current scenario and seed. With
+"Avoid the sandworm" on, the latest answer from `/api/predict/sandworm` is sent along, so the route is
+worked out again whenever the sandworm moves. Only one request runs at a time.
 
-```json
-"routes": [
-  { "id": "BASE-E3", "path": [[21, 23], [22, 22]], "blocked_cells": [[39, 26]] }
-]
-```
-
-- Cells can be `[x, y]`, `{ "x", "y" }` or `{ "row", "col" }`. `x` is the column and `y` is the row.
-- The first route is drawn as the chosen one, and any others as alternatives.
+Without the endpoint, the tab says so and the rest of the app keeps working.
 
 ## Where things are
 
@@ -98,6 +101,8 @@ The map can draw routes, but the backend does not send any yet. To switch them o
 |---|---|
 | `src/App.jsx` | Puts the page together and remembers the scenario, layers and selection |
 | `src/api.js` | Calls the backend and prepares the data. Also holds the water, spice and storm settings |
+| `src/wormRuns.js` | Chooses which sandworm run to play |
+| `src/useRoute.js` | Keeps the route up to date while the sandworm moves |
 | `src/data/` | Saved model runs shown without a backend |
 | `src/scene/DesertScene.jsx` | Camera and all 3D parts |
 | `src/scene/CameraControls.jsx` | Turning, moving and zooming the map, and gliding to what is clicked. Fits the map to the screen at the start |
