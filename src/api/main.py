@@ -11,6 +11,7 @@ from src.analytics.spice_scenarios import DEFAULT_SCENARIOS_CSV as SPICE_SCENARI
 from src.analytics.water_scenarios import DEFAULT_SCENARIOS_CSV as WATER_SCENARIOS_CSV
 from src.api.schemas import (
     EnvironmentScenarioRequest,
+    PathOptimizeRequest,
     SandstormPredictionRequest,
     SandstormPredictionResponse,
     SandwormPredictionRequest,
@@ -40,7 +41,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="DuneCoders — Arrakis Pulse API",
     version="1.0.0",
-    description="FastAPI backend connecting the Arrakis grid, sensors, ML models, scenarios, and optimizers.",
+    description="FastAPI backend connecting the Arrakis grid, sensors, ML models, scenarios, optimizers, and A* pathfinding.",
     lifespan=lifespan,
 )
 
@@ -145,7 +146,7 @@ def reset_sandworm_tracker() -> dict[str, str]:
     return {"status": "reset"}
 
 
-# --- Optimization ---
+# --- Optimization & Pathfinding ---
 @app.post("/api/optimize/water")
 def optimize_water(payload: WaterOptimizeRequest) -> dict[str, Any]:
     try:
@@ -177,6 +178,24 @@ def optimize_spice(payload: SpiceOptimizeRequest) -> dict[str, Any]:
             storm_throttle_threshold=payload.storm_throttle_threshold,
         )
     except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/optimize/path")
+def optimize_path(payload: PathOptimizeRequest) -> dict[str, Any]:
+    try:
+        return state.optimize_path(
+            start=payload.start,
+            goal=payload.goal,
+            scenario_label=payload.scenario_label,
+            seed=payload.seed,
+            mode=payload.mode,
+            avoid_high_sandstorm=payload.avoid_high_sandstorm,
+            avoid_high_sandworm=payload.avoid_high_sandworm,
+            zone_storm_overrides=payload.zone_storm_overrides,
+            sandworm_status=payload.sandworm_status,
+        )
+    except (ValueError, FileNotFoundError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 

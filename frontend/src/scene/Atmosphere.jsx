@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
+import Sky, { SUN_POSITION } from './Sky'
 
 const HAZE = new THREE.Color('#bd8850')
 const mix = THREE.MathUtils.lerp
@@ -15,8 +16,8 @@ export default function Atmosphere({ look, storm }) {
       sky: new THREE.Color(look.sky).lerp(HAZE, storm * 0.6),
       sun: new THREE.Color(look.sun),
       // A stronger storm brings the haze closer.
-      near: mix(58, 26, storm),
-      far: mix(150, 100, storm),
+      near: mix(72, 38, storm),
+      far: mix(170, 122, storm),
     }),
     [look, storm],
   )
@@ -37,16 +38,17 @@ export default function Atmosphere({ look, storm }) {
     <>
       <color ref={sky} attach="background" args={[start.sky]} />
       <fog ref={fog} attach="fog" args={[start.sky, start.near, start.far]} />
-      <hemisphereLight args={['#ffe3c2', '#8a4a2c', 1.3]} />
+      <Sky horizon={sky} look={look} storm={storm} />
+      <hemisphereLight args={['#ffd9c9', '#8a4a3c', 1.5]} />
       <directionalLight
         ref={sun}
-        position={[-28, 26, -12]}
+        position={SUN_POSITION}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0008}
         shadow-normalBias={0.05}
       >
-        <orthographicCamera attach="shadow-camera" args={[-38, 38, 38, -38, 1, 100]} />
+        <orthographicCamera attach="shadow-camera" args={[-40, 40, 34, -34, 1, 120]} />
       </directionalLight>
     </>
   )

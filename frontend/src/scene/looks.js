@@ -8,9 +8,10 @@ export const SCENARIOS = [
 ]
 
 const NOMINAL = {
-  sky: '#e8b98a',
-  sun: '#ffe0b0',
-  sunPower: 3,
+  sky: '#eea679',
+  zenith: '#6d4d80',
+  sun: '#ffc48a',
+  sunPower: 3.6,
   sandLow: '#b96a35',
   sandHigh: '#eab873',
   cracks: 0,
@@ -21,9 +22,10 @@ const LOOKS = {
   nominal: NOMINAL,
   heatwave: {
     ...NOMINAL,
-    sky: '#ffbd62',
+    sky: '#ffae55',
+    zenith: '#b5533c',
     sun: '#ffc163',
-    sunPower: 4,
+    sunPower: 4.4,
     sandLow: '#cb6a26',
     sandHigh: '#fbc061',
     shimmer: 1,
@@ -31,20 +33,22 @@ const LOOKS = {
   sandstorm: {
     ...NOMINAL,
     sky: '#c8935c',
+    zenith: '#8a5d47',
     sun: '#eab173',
-    sunPower: 1.9,
+    sunPower: 2.4,
     sandLow: '#a9642f',
     sandHigh: '#d9a262',
   },
   dry_conditions: {
     ...NOMINAL,
-    sky: '#dccdb4',
-    sun: '#fff0da',
+    sky: '#e3c0a4',
+    zenith: '#8d7d99',
+    sun: '#ffdcb8',
     sandLow: '#a58565',
     sandHigh: '#dac4a2',
     cracks: 1,
   },
-  high_efficiency: { ...NOMINAL, sky: '#ecd0b0', sun: '#fff0d6', sunPower: 3.4 },
+  high_efficiency: { ...NOMINAL, sky: '#f3b795', zenith: '#5f5a96', sun: '#ffd2a0', sunPower: 4 },
 }
 
 export const lookFor = (scenario) => LOOKS[scenario] || NOMINAL

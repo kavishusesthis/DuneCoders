@@ -1,4 +1,4 @@
-import { createMockState, savedSandworm } from './data/mockData'
+import { createMockState, savedSandworm, sensorReadings } from './data/mockData'
 import { buildStormField } from './scene/stormField'
 import { smoothElevation } from './scene/terrainMath'
 
@@ -9,7 +9,6 @@ const API_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000').replac
 const WATER_RESERVE = 250000
 const SPICE_BUDGET = 15
 const STORM_LIMIT = 0.7
-const WORM_SEED_SHIFT = 4 // makes the first sandworm run one that crosses the middle of the map
 
 const number = (value, fallback = 0) => {
   const n = Number(value)
@@ -235,12 +234,52 @@ export async function loadState(scenario, seed) {
   }
 }
 
-// Loaded separately, so the map does not have to wait for it.
-export async function loadSandworm(seed) {
-  try {
-    return readSandworm(await request(`/api/simulate/sandworm?seed=${seed + WORM_SEED_SHIFT}`), 'live')
-  } catch (error) {
-    console.warn('Showing a saved sandworm run, because the backend did not send one:', error)
-    return readSandworm(savedSandworm, 'saved')
+// Sends the recorded sensor readings of one event to the sandworm model, moment by moment.
+// The backend's tracker remembers earlier moments, which gives the speed and direction.
+async function trackSandworm(sensors, event, isWanted) {
+  const positions = Object.fromEntries(sensors.map((s) => [s.sensor_id, s]))
+  await request('/api/sandworm/tracker/reset', {})
+  const frames = []
+  for (const [i, moment] of event.moments.entries()) {
+    if (!isWanted()) return null
+    const time = i * event.step_s
+    const result = await request('/api/predict/sandworm', {
+      delta_t: event.step_s,
+      use_tracker: true,
+      sensor_readings: Object.entries(moment).map(([id, values]) => {
+        const { row, col, x, y, zone_id } = positions[id]
+        const reading = Object.fromEntries(sensorReadings.fields.map((field, n) => [field, values[n]]))
+        return { sensor_id: id, row, col, x, y, zone_id, time_s: time, ...reading }
+      }),
+    })
+    frames.push({ ...result, time_s: time })
   }
+  return { event_id: event.event_id, frames }
+}
+
+// All events share one tracker in the backend, so they are sent one after another.
+let wormQueue = Promise.resolve()
+const finishedEvents = new Map() // an event always gives the same answers, so it is only sent once
+
+// Loaded separately, so the map does not have to wait for it.
+// `isWanted` tells whether the answer is still needed. If not, the result is null.
+export function loadSandworm(seed, isWanted) {
+  const job = wormQueue.then(async () => {
+    if (!isWanted()) return null
+    try {
+      const { sensors } = await loadFixedParts()
+      const event = sensorReadings.events[seed % sensorReadings.events.length]
+      if (!finishedEvents.has(event.event_id)) {
+        const result = await trackSandworm(sensors, event, isWanted)
+        if (!result) return null
+        finishedEvents.set(event.event_id, readSandworm(result, 'live'))
+      }
+      return finishedEvents.get(event.event_id)
+    } catch (error) {
+      console.warn('Showing a saved sandworm run, because the backend did not send one:', error)
+      return readSandworm(savedSandworm, 'saved')
+    }
+  })
+  wormQueue = job
+  return job
 }

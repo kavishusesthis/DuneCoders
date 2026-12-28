@@ -6,8 +6,9 @@ import DesertScene from './scene/DesertScene'
 import './styles.css'
 
 const FIRST_SEED = 42
-const FRAME_MS = 1200 // how long each moment of the sandworm event is shown
-const END_PAUSE = 3 // moments to wait before the event starts again
+const FRAME_MS = 2000 // the readings are 2 seconds apart, so this plays at real speed
+const CLOSE_CELLS = 5 // the screen shakes when the sandworm is this close to a spice zone
+const END_PAUSE = 2 // moments to wait before the event starts again
 
 const NO_READINGS = {}
 
@@ -32,6 +33,8 @@ export default function App() {
   const [event, setEvent] = useState(null)
   const [moment, setMoment] = useState(0)
   const [playing, setPlaying] = useState(true)
+  const [arrived, setArrived] = useState(false) // the opening camera move is over
+  const onArrive = useCallback(() => setArrived(true), [])
   const [layers, setLayers] = useState({
     water: true,
     spice: true,
@@ -64,8 +67,8 @@ export default function App() {
   // The sandworm event only depends on the seed, not on the scenario.
   useEffect(() => {
     let current = true
-    loadSandworm(seed).then((result) => {
-      if (!current) return
+    loadSandworm(seed, () => current).then((result) => {
+      if (!current || !result) return
       setEvent(result)
       setMoment(0)
     })
@@ -76,10 +79,10 @@ export default function App() {
 
   const momentCount = event?.frames.length || 0
   useEffect(() => {
-    if (!playing || momentCount === 0) return
+    if (!playing || !arrived || momentCount === 0) return
     const timer = setInterval(() => setMoment((m) => (m + 1) % (momentCount + END_PAUSE)), FRAME_MS)
     return () => clearInterval(timer)
-  }, [playing, momentCount])
+  }, [playing, arrived, momentCount])
   const frame = event?.frames[Math.min(moment, momentCount - 1)] || null
 
   const data = useMemo(() => (state ? normalise(state.raw) : null), [state])
@@ -131,6 +134,9 @@ export default function App() {
     }
   }
 
+  // The sandworm is right next to a spice zone.
+  const danger = arrived && Boolean(worm) && frame.zones.some((z) => z.distance <= CLOSE_CELLS)
+
   const showWholeMap = () => {
     setSelectedId(null)
     setResetCount((n) => n + 1)
@@ -157,7 +163,11 @@ export default function App() {
           selected={selected}
           onSelect={select}
           resetCount={resetCount}
+          danger={danger}
+          arrived={arrived}
+          onArrive={onArrive}
         />
+        <div className={`danger-edge ${danger ? 'on' : ''}`} />
         <ScenarioPanel data={data} chosen={scenario} loading={loading} onChoose={chooseScenario} />
         <div className="layers" role="group" aria-label="Map layers">
           {available.map((name) => (
