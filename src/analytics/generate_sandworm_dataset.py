@@ -112,16 +112,101 @@ def classify_risk(distance: np.ndarray, thresholds: dict) -> np.ndarray:
     )
 
 
+def build_zone_exclusion_set(grid_data: dict, buffer_cells: int = 2) -> set[tuple[int, int]]:
+    """Return blocked (x, y) cells covering BASE, S1-S5, E1-E5 plus a safety buffer."""
+    meta = grid_data.get("metadata", {})
+    width = int(meta.get("width", 50))
+    height = int(meta.get("height", 50))
+    buffer_cells = max(0, int(buffer_cells))
+
+    core_cells: set[tuple[int, int]] = set()
+    for section in ("facilities", "zones"):
+        for entry in grid_data.get(section, {}).values():
+            anchor = entry.get("anchor")
+            if anchor is not None and len(anchor) == 2:
+                core_cells.add((int(anchor[0]), int(anchor[1])))
+            for cell in entry.get("cells", []):
+                core_cells.add((int(cell[0]), int(cell[1])))
+
+    blocked: set[tuple[int, int]] = set()
+    for cx, cy in core_cells:
+        for dx in range(-buffer_cells, buffer_cells + 1):
+            nx = cx + dx
+            if not (0 <= nx < width):
+                continue
+            for dy in range(-buffer_cells, buffer_cells + 1):
+                ny = cy + dy
+                if 0 <= ny < height:
+                    blocked.add((nx, ny))
+    return blocked
+
+
+def _is_clear_cell(
+    x: float,
+    y: float,
+    blocked_cells: set[tuple[int, int]],
+    min_coord: float,
+    max_coord: float,
+) -> bool:
+    if not (min_coord <= x <= max_coord and min_coord <= y <= max_coord):
+        return False
+    return (int(round(x)), int(round(y))) not in blocked_cells
+
+
+def _find_clear_step(
+    wx: float,
+    wy: float,
+    heading_deg: float,
+    step_len: float,
+    blocked_cells: set[tuple[int, int]],
+    min_coord: float = 2.0,
+    max_coord: float = 47.0,
+) -> tuple[float, float, float]:
+    """Advance along heading_deg, steering around blocked_cells when needed."""
+    angle_offsets = (
+        0.0, 15.0, -15.0, 30.0, -30.0, 45.0, -45.0, 60.0, -60.0,
+        75.0, -75.0, 90.0, -90.0, 110.0, -110.0, 135.0, -135.0,
+        160.0, -160.0, 180.0,
+    )
+    for offset in angle_offsets:
+        cand_deg = (heading_deg + offset) % 360.0
+        rad = math.radians(cand_deg)
+        nx = wx + step_len * math.cos(rad)
+        ny = wy + step_len * math.sin(rad)
+        mx = wx + 0.5 * step_len * math.cos(rad)
+        my = wy + 0.5 * step_len * math.sin(rad)
+        if _is_clear_cell(mx, my, blocked_cells, min_coord, max_coord) and _is_clear_cell(
+            nx, ny, blocked_cells, min_coord, max_coord
+        ):
+            return nx, ny, cand_deg
+    # Fallback if surrounded: hold position and reverse heading
+    return wx, wy, (heading_deg + 180.0) % 360.0
+
+
 def simulate_trajectory(
     rng: np.random.Generator,
     n_steps: int,
     dt: float,
     min_coord: float = 2.0,
     max_coord: float = 47.0,
+    blocked_cells: set[tuple[int, int]] | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Generate a smooth curving worm trajectory inside the grid."""
-    wx = float(rng.uniform(4.0, 45.0))
-    wy = float(rng.uniform(4.0, 45.0))
+    """Generate a smooth curving worm trajectory that avoids blocked zones."""
+    blocked = blocked_cells if blocked_cells is not None else set()
+    lo = int(math.ceil(min_coord))
+    hi = int(math.floor(max_coord))
+    open_cells = [
+        (x, y)
+        for x in range(lo, hi + 1)
+        for y in range(lo, hi + 1)
+        if (x, y) not in blocked
+    ]
+    if not open_cells:
+        raise ValueError("No open-desert spawn cells available outside blocked_cells.")
+
+    spawn_x, spawn_y = open_cells[int(rng.integers(0, len(open_cells)))]
+    wx = float(spawn_x)
+    wy = float(spawn_y)
     heading_deg = float(rng.uniform(0.0, 360.0))
     base_speed = float(rng.uniform(0.35, 1.15))  # grid cells per second
 
@@ -137,18 +222,10 @@ def simulate_trajectory(
         speeds[t] = speed
         headings[t] = heading_deg % 360.0
 
-        rad = math.radians(heading_deg)
-        nx = wx + speed * dt * math.cos(rad)
-        ny = wy + speed * dt * math.sin(rad)
-
-        # Reflect cleanly off inner grid boundary so the worm stays in bounds
-        if nx < min_coord or nx > max_coord:
-            heading_deg = 180.0 - heading_deg
-            nx = float(np.clip(nx, min_coord, max_coord))
-        if ny < min_coord or ny > max_coord:
-            heading_deg = -heading_deg
-            ny = float(np.clip(ny, min_coord, max_coord))
-
+        step_len = speed * dt
+        nx, ny, heading_deg = _find_clear_step(
+            wx, wy, heading_deg, step_len, blocked, min_coord=min_coord, max_coord=max_coord
+        )
         wx, wy = nx, ny
         heading_deg = (heading_deg + float(rng.normal(0.0, 8.0))) % 360.0
 
@@ -163,9 +240,14 @@ def generate_dataset(
     n_background_events: int = 20,
     n_worm_events: int = 40,
     timesteps_per_event: int = 20,
+    buffer_cells: int = 2,
 ) -> pd.DataFrame:
     cfg = load_config(config_path)
+    grid_data = json.loads(Path(grid_path).read_text(encoding="utf-8"))
+    blocked_cells = build_zone_exclusion_set(grid_data, buffer_cells=buffer_cells)
     sensors, anomalies = validate_sensors(grid_path, sensors_path)
+
+    print(f"Built zone exclusion set with {len(blocked_cells)} blocked cells (buffer_cells={buffer_cells}).")
 
     print(f"Validated {len(sensors)} sensors against {grid_path}.")
     if anomalies:
@@ -200,7 +282,7 @@ def generate_dataset(
         event_id = f"SW_{ev_idx:03d}" if has_worm else f"BG_{ev_idx:03d}"
         if has_worm:
             wx_arr, wy_arr, speed_arr, dir_arr = simulate_trajectory(
-                rng, timesteps_per_event, dt
+                rng, timesteps_per_event, dt, blocked_cells=blocked_cells
             )
         else:
             wx_arr = wy_arr = speed_arr = dir_arr = None
@@ -342,6 +424,7 @@ if __name__ == "__main__":
     parser.add_argument("--bg-events", type=int, default=20)
     parser.add_argument("--worm-events", type=int, default=40)
     parser.add_argument("--steps", type=int, default=20)
+    parser.add_argument("--buffer-cells", type=int, default=2)
     args = parser.parse_args()
     generate_dataset(
         grid_path=args.grid,
@@ -351,4 +434,5 @@ if __name__ == "__main__":
         n_background_events=args.bg_events,
         n_worm_events=args.worm_events,
         timesteps_per_event=args.steps,
+        buffer_cells=args.buffer_cells,
     )
