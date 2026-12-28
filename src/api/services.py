@@ -48,6 +48,7 @@ from src.analytics.water_scenarios import (
 )
 from src.optimization.spice_optimizer import optimize_spice_extraction
 from src.optimization.water_optimizer import optimize_water_distribution
+from src.pathfinding.astar import find_optimal_path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 WATER_SUMMARY_PATH = REPO_ROOT / "data" / "processed" / "water_dataset_summary.json"
@@ -480,3 +481,34 @@ class AppState:
                 "spice": spice_opt,
             },
         }
+
+    def optimize_path(
+        self,
+        start: str | dict[str, int],
+        goal: str | dict[str, int],
+        scenario_label: str = "nominal",
+        seed: int | None = None,
+        mode: str = "balanced",
+        avoid_high_sandstorm: bool = False,
+        avoid_high_sandworm: bool = True,
+        zone_storm_overrides: dict[str, float] | None = None,
+        sandworm_status: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        env_payload = self.simulate_environment(scenario_label=scenario_label, seed=seed)
+        storm_map = {
+            zid: float(z["sandstorm_intensity"])
+            for zid, z in env_payload["environment"]["by_zone"].items()
+        }
+        if zone_storm_overrides:
+            storm_map.update(zone_storm_overrides)
+
+        return find_optimal_path(
+            grid_data=self.grid,
+            start=start,
+            goal=goal,
+            zone_storm_intensity=storm_map,
+            sandworm_status=sandworm_status,
+            mode=mode,
+            avoid_high_sandstorm=avoid_high_sandstorm,
+            avoid_high_sandworm=avoid_high_sandworm,
+        )
