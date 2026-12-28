@@ -3,34 +3,8 @@ import { useFrame } from '@react-three/fiber'
 import { Line } from '@react-three/drei'
 import * as THREE from 'three'
 import Marker, { OBJECT_SIZE } from './Marker'
+import SettlementModel from './SettlementModel'
 import { toWorld } from './terrainMath'
-
-// Domed buildings. Higher demand means a bigger settlement.
-function Settlement({ settlement, maxDemand }) {
-  const scale = 0.75 + 0.5 * (settlement.demand / maxDemand)
-  const buildings = [
-    [0, 0, 1],
-    [1.05, 0.35, 0.6],
-    [-0.75, 0.8, 0.55],
-    [-0.45, -0.95, 0.5],
-  ]
-  return (
-    <group scale={scale}>
-      {buildings.map(([x, z, size], i) => (
-        <group key={i} position={[x, 0, z]} scale={size}>
-          <mesh castShadow position={[0, 0.1, 0]}>
-            <cylinderGeometry args={[0.72, 0.8, 1.2, 20]} />
-            <meshStandardMaterial color="#e9d3ae" roughness={0.8} />
-          </mesh>
-          <mesh castShadow position={[0, 0.7, 0]}>
-            <sphereGeometry args={[0.72, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-            <meshStandardMaterial color="#f6e6c8" roughness={0.6} />
-          </mesh>
-        </group>
-      ))}
-    </group>
-  )
-}
 
 // A tank whose blue level shows how much of the reserve is left.
 function Facility({ facility }) {
@@ -95,7 +69,8 @@ export function Settlements({ data, selectedId, onSelect }) {
       selected={selectedId === s.id}
       onSelect={() => onSelect(s.id)}
     >
-      <Settlement settlement={s} maxDemand={maxDemand} />
+      {/* Higher demand means a bigger settlement. */}
+      <SettlementModel scale={0.75 + 0.5 * (s.demand / maxDemand)} />
     </Marker>
   ))
 }

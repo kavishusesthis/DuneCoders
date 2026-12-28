@@ -63,9 +63,9 @@ export function LabelTracker({ labels, elements, selectedId }) {
   return null
 }
 
-export function LabelOverlay({ labels, elements, selectedId }) {
+export function LabelOverlay({ labels, elements, selectedId, hidden }) {
   return (
-    <div className="label-overlay">
+    <div className="label-overlay" style={{ opacity: hidden ? 0 : 1 }}>
       {labels.map((label) => (
         <span
           key={label.id}

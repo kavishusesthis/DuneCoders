@@ -35,7 +35,7 @@ export default function SensorLayer({ data, readings, selectedId, onSelect }) {
         </mesh>
         <mesh position={[0, 2.95, 0]}>
           <octahedronGeometry args={[0.34]} />
-          <meshStandardMaterial color="#b8f36b" emissive="#6fae1f" emissiveIntensity={0.8} />
+          <meshStandardMaterial color="#b8f36b" emissive="#6fae1f" emissiveIntensity={3.5} />
         </mesh>
       </Marker>
       {readings[s.id] > ACTIVE && (

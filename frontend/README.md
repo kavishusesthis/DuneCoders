@@ -47,12 +47,19 @@ The badge at the top shows which data is on screen:
 
 The water reserve (250,000 L), spice budget (15 t) and storm limit (0.7) are set at the top of `src/api.js`.
 
+## Slow computer or recording a video
+
+If the picture runs slowly, the app first lowers the sharpness and then turns the glow off. To keep all
+effects on, for example when recording, open http://localhost:5173/?quality=high.
+
 ## What is real and what is styling
 
 - Dust amount, haze, wind arrows and the storm map follow the backend's `sandstorm_intensity` and wind values.
 - The backend gives storm values for ten places. The storm map estimates the cells between them.
 - Lighting, sand colour, heat shimmer and ground cracks are a fixed look for each scenario (`src/scene/looks.js`).
 - "Visibility" is our own wording for the storm level. It is not a separate prediction.
+- Rocks, cliffs, the sky and the glow are decoration. They are not in the grid data.
+- The screen shakes and turns red at the edges when the sandworm is within 5 cells of a spice zone.
 - The desert around the 50 × 50 map is scenery. It has no data behind it.
 - The heights in `hero_grid.json` are random for each cell, so the frontend smooths them for display.
 
@@ -97,7 +104,10 @@ The map can draw routes, but the backend does not send any yet. To switch them o
 | `src/scene/looks.js` | The list of scenarios and how each one looks |
 | `src/scene/Atmosphere.jsx` | Sky, sun and haze |
 | `src/scene/Dust.jsx` | Moving dust and dust clouds |
-| `src/scene/HeatShimmer.jsx` | Heatwave distortion |
+| `src/scene/Effects.jsx` | Glow, heatwave distortion and the shake when the sandworm is close |
+| `src/scene/Sky.jsx` | Sunset sky |
+| `src/scene/Scenery.jsx` | Rocks and cliffs |
+| `src/scene/SettlementModel.jsx`, `SandwormBody.jsx` | Detailed 3D models |
 | `src/scene/stormField.js`, `StormLayer.jsx` | Storm map values and wind arrows |
 | `src/scene/Terrain.jsx` | Dunes, storm map colours and ground cracks |
 | `src/scene/WaterLayer.jsx` | Settlements, water tank and flow lines |
