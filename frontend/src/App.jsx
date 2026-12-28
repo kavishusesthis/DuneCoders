@@ -6,8 +6,8 @@ import DesertScene from './scene/DesertScene'
 import './styles.css'
 
 const FIRST_SEED = 42
-const FRAME_MS = 1200 // how long each moment of the sandworm event is shown
-const END_PAUSE = 3 // moments to wait before the event starts again
+const FRAME_MS = 2000 // the readings are 2 seconds apart, so this plays at real speed
+const END_PAUSE = 2 // moments to wait before the event starts again
 
 const NO_READINGS = {}
 

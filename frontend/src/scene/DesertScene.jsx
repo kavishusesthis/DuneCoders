@@ -33,8 +33,8 @@ function buildLabels(data, layers, selectedId, readings, worm) {
     .sort((a, b) => readings[b.id] - readings[a.id])
     .slice(0, MAX_SENSOR_LABELS)
   const sensorLabels = [
-    ...data.sensors.filter((s) => s.id === selectedId).map((s) => make(s, 'sensor', 4, s.id)),
-    ...strongest.map((s) => ({ ...make(s, 'sensor', 4, s.id), optional: true })),
+    ...data.sensors.filter((s) => s.id === selectedId).map((s) => make(s, 'sensor minor', 4, s.id)),
+    ...strongest.map((s) => ({ ...make(s, 'sensor minor', 4, s.id), optional: true })),
   ]
   return [
     ...data.settlements.map((s) => make(s, 'settlement', 2.4 * OBJECT_SIZE)),
@@ -44,7 +44,7 @@ function buildLabels(data, layers, selectedId, readings, worm) {
       : []),
     ...(layers.sensors ? sensorLabels : []),
     ...(worm ? [make({ ...worm, id: 'worm' }, 'danger', 3.6, 'Sandworm')] : []),
-    ...(worm?.next ? [{ ...make({ ...worm.next, id: 'worm-next' }, 'danger', 0.3, 'Next'), optional: true }] : []),
+    ...(worm?.next ? [{ ...make({ ...worm.next, id: 'worm-next' }, 'danger minor', 0.3, 'Next'), optional: true }] : []),
   ]
 }
 

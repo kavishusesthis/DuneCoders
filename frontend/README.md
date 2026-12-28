@@ -93,7 +93,7 @@ The map can draw routes, but the backend does not send any yet. To switch them o
 | `src/api.js` | Calls the backend and prepares the data. Also holds the water, spice and storm settings |
 | `src/data/` | Saved model runs shown without a backend |
 | `src/scene/DesertScene.jsx` | Camera and all 3D parts |
-| `src/scene/CameraControls.jsx` | Turning, moving and zooming the map, and gliding to what is clicked |
+| `src/scene/CameraControls.jsx` | Turning, moving and zooming the map, and gliding to what is clicked. Fits the map to the screen at the start |
 | `src/scene/looks.js` | The list of scenarios and how each one looks |
 | `src/scene/Atmosphere.jsx` | Sky, sun and haze |
 | `src/scene/Dust.jsx` | Moving dust and dust clouds |

@@ -32,7 +32,7 @@ function Body({ data, worm }) {
       path.current = Array.from({ length: SEGMENTS }, (_, i) => ({ x: worm.x - dx * i * SPACING, y: worm.y - dy * i * SPACING }))
     }
     const body = path.current
-    const step = 1 - Math.exp(-2.5 * Math.min(delta, 0.1))
+    const step = 1 - Math.exp(-1.3 * Math.min(delta, 0.1))
     body[0].x += (worm.x - body[0].x) * step
     body[0].y += (worm.y - body[0].y) * step
     // Every segment follows the one in front of it.

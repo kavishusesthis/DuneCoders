@@ -168,6 +168,11 @@ ul {
   background: #a83a08;
 }
 
+.map-label.minor {
+  padding: 1px 6px;
+  font-size: 11px;
+}
+
 .map-label.sensor {
   background: #40611a;
 }

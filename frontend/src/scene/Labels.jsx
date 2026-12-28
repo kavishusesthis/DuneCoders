@@ -22,7 +22,7 @@ export function LabelTracker({ labels, elements, selectedId }) {
   const memory = useRef(new Map()) // the row and offset each tag had in the last frame
 
   const ordered = useMemo(() => {
-    const rank = (l) => (l.id === selectedId ? -1 : PRIORITY[l.kind] + (l.optional ? 10 : 0))
+    const rank = (l) => (l.id === selectedId ? -1 : PRIORITY[l.kind.split(' ')[0]] + (l.optional ? 10 : 0))
     return [...labels].sort((a, b) => rank(a) - rank(b))
   }, [labels, selectedId])
 
