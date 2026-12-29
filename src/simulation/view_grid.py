@@ -2,9 +2,11 @@ import json
 from pathlib import Path
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+from matplotlib.lines import Line2D
 
 repo_root = Path(__file__).resolve().parents[2]
 grid_file = repo_root / "data" / "raw" / "hero_grid.json"
+sensors_file = repo_root / "data" / "raw" / "sandworm_sensors.json"
 
 with open(grid_file, "r", encoding="utf-8") as f:
     data = json.load(f)
@@ -33,7 +35,7 @@ for cell in data["grid"]:
 fig, ax = plt.subplots(figsize=(10, 10))
 ax.imshow(rgb_grid, origin="lower")
 
-# Marker colors for facilities and zones (W1/W2 removed)
+# Marker colors for facilities and zones
 REGION_COLORS = {
     "operational_base": "cyan",
     "settlement": "lime",
@@ -55,13 +57,53 @@ for group in (data.get("facilities", {}), data["zones"]):
             bbox=dict(facecolor="black", alpha=0.6, pad=1.5),
         )
 
-ax.set_title(f"Arrakis Pulse — 50×50 Master Grid (seed={data['metadata']['seed']})")
-ax.set_xlabel("X coordinate")
-ax.set_ylabel("Y coordinate")
+# Overlay sandworm vibration sensors
+sensors_loaded = False
+if sensors_file.exists():
+    with open(sensors_file, "r", encoding="utf-8") as f:
+        sensors = json.load(f)
+    sensors_loaded = bool(sensors)
+    for s in sensors:
+        ax.scatter(
+            s["x"],
+            s["y"],
+            color="yellow",
+            marker="^",
+            s=90,
+            edgecolors="black",
+            zorder=6,
+        )
+        ax.text(
+            s["x"] - 1.2,
+            s["y"] - 1.8,
+            s["sensor_id"],
+            color="yellow",
+            fontsize=7,
+            fontweight="bold",
+            bbox=dict(facecolor="black", alpha=0.6, pad=1.0),
+        )
 
-# Legend for the 5 terrain types
+ax.set_title(f"Arrakis Pulse — 50×50 Master Grid (seed={data['metadata']['seed']})")
+ax.set_xlabel("X coordinate (col)")
+ax.set_ylabel("Y coordinate (row)")
+
+# Legend for the 5 terrain types + sensors
 legend_handles = [mpatches.Patch(color=c, label=t) for t, c in TERRAIN_COLORS.items()]
-ax.legend(handles=legend_handles, bbox_to_anchor=(1.02, 1), loc="upper left", title="Terrain")
+if sensors_loaded:
+    legend_handles.append(
+        Line2D(
+            [0],
+            [0],
+            marker="^",
+            color="w",
+            label="vibration sensor",
+            markerfacecolor="yellow",
+            markeredgecolor="black",
+            markersize=9,
+        )
+    )
+
+ax.legend(handles=legend_handles, bbox_to_anchor=(1.02, 1), loc="upper left", title="Terrain / Sensors")
 
 plt.tight_layout()
 plt.show()

@@ -24,6 +24,15 @@ function describe(item) {
       ],
     }
   }
+  if (item.kind === 'sensor') {
+    return {
+      type: `${item.type[0].toUpperCase()}${item.type.slice(1)} sensor`,
+      facts: [
+        ['Near', item.near],
+        ['Signal', item.reading === undefined ? 'No data' : `${Math.round(item.reading * 100)}% of maximum`],
+      ],
+    }
+  }
   return {
     type: 'Spice extraction zone',
     advice: spiceAdvice(item),
@@ -31,10 +40,20 @@ function describe(item) {
       ['Status', SPICE_STATUS[item.status] || item.status],
       ['Predicted yield', `${tonnes(item.predictedYield)}/day`],
       ['Quota', `${tonnes(item.quota)}/day`],
-      ['Storm danger', `${stormLevel(item.storm)} (${percent(item.storm)})`],
       ['Equipment efficiency', percent(item.efficiency)],
+      ...(item.hours === null ? [] : [['Operating hours', `${item.hours.toFixed(1)} h/day`]]),
     ],
   }
+}
+
+function weatherFacts(weather) {
+  if (!weather) return []
+  return [
+    ['Storm intensity', `${stormLevel(weather.storm)} (${percent(weather.storm)})`],
+    ['Temperature', `${weather.temperature.toFixed(0)}°C`],
+    ['Wind', `${weather.windKmh.toFixed(0)} km/h from ${weather.windFrom}`],
+    ['Moisture', `${weather.moisture.toFixed(0)}%`],
+  ]
 }
 
 export default function DetailPanel({ item, onClose }) {
@@ -47,7 +66,7 @@ export default function DetailPanel({ item, onClose }) {
       <p className="detail-type">{type}</p>
       <h2>{item.name}</h2>
       <dl>
-        {[...facts, ['Grid position', `${item.x}, ${item.y}`]].map(([name, value]) => (
+        {[...facts, ...weatherFacts(item.weather), ['Grid position', `${item.x}, ${item.y}`]].map(([name, value]) => (
           <div key={name}>
             <dt>{name}</dt>
             <dd>{value}</dd>
