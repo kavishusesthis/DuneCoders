@@ -1,97 +1,45 @@
 # Arrakis Pulse – The Spice & Sand Protocol
 
-**DUNESDAY Hackathon — Round 2: Development and Implementation**
-
-> *"He who controls the data controls the spice, and one wrong vibration wakes the deep."*
-
 ## Overview
 
-On the unforgiving sands of Arrakis, survival depends on balancing scarce resources, predicting environmental threats, and preventing sabotage. **Arrakis Pulse** is a Desert Survival and Resource Intelligence System designed to optimize spice extraction, predict sandworm activity, manage water reserves, and detect suspicious transactions.
+On the unforgiving sands of Arrakis, survival depends on balancing scarce resources, predicting environmental threats, and preventing sabotage. **Arrakis Pulse** is a Desert Survival and Resource Intelligence System designed to optimize spice extraction, predict sandworm activity, predict sandstorm activity and manage water reserves.
 
-## Key Focus Areas
+## Core Idea
 
-- **Predictive Analytics** — Forecast water demand, sandworm activity, and environmental threats.
-- **Resource Optimization** — Optimize scarce water reserve allocation across settlements and spice extraction rates.
-- **Pathfinding Algorithms** — Plan safe traversal and harvesting routes across desert terrain.
-- **Data Security & Integrity** — Detect suspicious transactions and prevent data sabotage.
-- **Interactive Simulations** — Real-time simulation and visualization of desert survival and resource intelligence.
+Desert operations face constantly changing weather, tight water reserves, spice quotas, and dynamic threats (sandstorms and sandworms). **Arrakis Pulse** unifies those signals into a single live simulation so operators can:
+1. Forecast water demand and spice yield under different environmental scenarios.
+2. Optimize water dispatch and spice extraction quotas with safety buffers.
+3. Track real-time sandstorm intensity and sandworm movement across a sensor network.
+4. Plan safe convoy routes that dynamically detour around active hazards.
 
-## What's Built So Far
+---
 
-### Water Management Pipeline (Completed)
-- **Synthetic Water Dataset** (`src/analytics/water_dataset.py`) — Generates `10,000` records (`2,000` per settlement `S1`–`S5`) grounded in `data/raw/hero_grid.json` → `data/processed/water_management_dataset.csv` and `water_dataset_summary.json`.
-- **Water Demand ML Model** (`src/analytics/water_model.py`) — Random Forest Regressor (`150` trees, `9.8 MB`) predicting daily settlement water demand (`Liters/day`) → `data/processed/water_demand_rf.joblib`.
-  - Test performance: **R² = `0.9787`**, **MAE = `5,237 L/day`** (`5.4%` of mean demand).
-  - Metrics & API contract: `data/processed/water_model_metrics.json` and `data/processed/water_input_contract.json` (14 model features, bounds, units, and example payloads).
-- **Water Distribution Optimizer** (`src/optimization/water_optimizer.py`) — 2-tier fair allocation engine (covers urgent survival deficits first, then safety buffers) across `S1`–`S5`.
-- **Simulation Scenarios & End-to-End Predictor** (`src/analytics/water_scenarios.py`) — Generates `500` target-free "what-if" scenarios (`100` per settlement) → `data/processed/water_simulation_scenarios.csv`, and connects demand prediction + allocation optimization in one call.
+## Key Features & How It Works
 
-## Project Structure
+### 1. Environmental Scenarios
+Switch between live conditions at the top of the dashboard:
+- **Nominal**, **Heatwave**, **Sandstorm**, **Dry conditions**, and **High efficiency**
+- Live telemetry displays **Temperature**, **Wind** (speed and direction), **Moisture**, and **Storm intensity**, updating total **Water demand (kL)**, **Reserve left (kL)**, and **Spice yield (t)** dynamically.
 
-```text
-dunesday/
-├── README.md
-├── requirements.txt
-├── pytest.ini
-├── docs/
-│   ├── architecture/                  # System design and architecture diagrams
-│   └── presentation/                  # Round 2 PPT submission (5–6 slides)
-├── data/
-│   ├── raw/
-│   │   └── hero_grid.json             # Arrakeen terrain grid & settlement anchors (S1–S5, BASE)
-│   └── processed/
-│       ├── water_management_dataset.csv
-│       ├── water_dataset_summary.json
-│       ├── water_demand_rf.joblib     # Trained Random Forest model (9.8 MB)
-│       ├── water_model_metrics.json
-│       ├── water_input_contract.json  # FastAPI-ready input schema & examples
-│       └── water_simulation_scenarios.csv
-├── src/
-│   ├── analytics/
-│   │   ├── water_dataset.py           # Dataset generator
-│   │   ├── water_model.py             # Model training, evaluation & prediction
-│   │   └── water_scenarios.py         # 500 scenario generator & end-to-end predictor
-│   ├── optimization/
-│   │   └── water_optimizer.py         # 2-tier water reserve allocator
-│   ├── simulation/
-│   │   ├── grid_generator.py          # Terrain grid generator
-│   │   └── view_grid.py               # Grid visualizer
-│   ├── pathfinding/                   # (Planned) Hazard-aware desert pathfinding
-│   ├── security/                      # (Planned) Anomaly & transaction detection
-│   ├── api/                           # (Planned) FastAPI backend service endpoints
-│   └── frontend/                      # (Planned) Interactive UI & dashboard
-└── tests/
-    ├── unit/
-    │   ├── test_water_dataset.py
-    │   ├── test_water_model.py
-    │   ├── test_water_optimizer.py
-    │   └── test_water_scenarios.py
-    └── integration/
-        ├── test_end_to_end_pipeline.py
-        └── test_challenger_probes.py
-```
+### 2. Water Distribution Optimization (`Water` tab)
+- Uses a trained ML model (`water_demand_rf.joblib`) to predict settlement water demand.
+- Runs the water optimizer to dispatch reserves from **Arrakeen Command** so settlements meet or exceed their safety buffer (e.g., `2.0-day` safety buffer).
+- Shows each settlement’s current days of supply and exact liters dispatched (e.g., *Habbaniya Erg*, *The Great Flat*, *The Minor Erg*, *The Funeral Plain*, *Imperial Basin*).
 
-## Quick Start
+### 3. Spice Yield & Quota Optimization (`Spice` tab)
+- Predicts harvestable spice yield per zone (`spice_yield_model.joblib`) across extraction sites (*#1 Habbaniya Ridge*, *#2 Plastic Basin*, *#3 Hagga Basin*, *#4 Broken Land*, *#5 Cielago Depression*).
+- Computes extraction quotas while enforcing yield caps and reserve buffers.
 
-```bash
-# 1. Create and activate the virtual environment (if not already set up)
-python3 -m venv .venv
-source .venv/bin/activate
+### 4. Threat Monitoring & Alerts (`Threats` tab)
+- **Sandstorms:** Tracks overall threat level (*Low / Medium / High*), visibility, average intensity, and per-zone storm probability.
+- **Sandworms:** Monitors seismic sensor hits across the grid to estimate current location, heading, speed (`cells/s`), predicted next position, and distance to settlements/zones—triggering **CAUTION** and **HIGH RISK** alerts when a worm closes in.
 
-# 2. Install dependencies
-pip install -r requirements.txt
+### 5. Hazard-Aware Route Planning (`Route` tab)
+- Uses **A\*** pathfinding over the `50×50` logical grid to route between any origin and destination (e.g., *Arrakeen Command* → *Habbaniya Ridge*).
+- Supports three routing profiles (**Fastest**, **Balanced**, **Safest**) and toggleable constraints (**Avoid the sandworm**, **Avoid strong storms**).
+- Displays route length, shortest-route baseline, detour percentage, travel cost, strongest storm on route, and closest sandworm distance.
 
-# 3. Run the automated test suite
-pytest -v
-```
-
-## Submission Checklist (Round 2)
-
-- [x] **Water Management Prototype**: Dataset, trained Random Forest ML model, optimizer, simulation scenarios, and automated tests.
-- [ ] **Remaining Modules**: Pathfinding, security, FastAPI backend, and frontend UI integration.
-- [ ] **PPT Submission (5–6 Slides)** *(excluding title and thank-you slides)*:
-  - Problem Statement
-  - Proposed Solution and its Key Features
-  - Technology Stack Used
-  - Challenges Faced During Development
-  - Future Scope and Scalability
+### 6. Interactive 3D Map
+- Built with **React**, **Vite**, and **Three.js / React Three Fiber**.
+- Layer toggles at the bottom let operators show/hide **Water**, **Spice**, **Storm map**, **Sensors**, **Sandworm**, and **Route**.
+- Supports smooth orbit/pan/zoom controls and a **Whole map** reset button.
