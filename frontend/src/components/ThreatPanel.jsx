@@ -20,7 +20,7 @@ function Sandworm({ frame, source, playing, onPlay }) {
   return (
     <>
       {source === 'saved' && (
-        <p className="example-note">Saved run of the sandworm model. The backend does not send live sandworm data yet.</p>
+        <p className="example-note">Saved run of the sandworm model. The backend did not send sandworm data.</p>
       )}
       {frame.alerts.slice(0, 3).map((text) => (
         <p key={text.split(' of ')[1] || text} className="alert">
@@ -40,7 +40,7 @@ function Sandworm({ frame, source, playing, onPlay }) {
                 ...(worm.next ? [['Predicted next', `${worm.next.x.toFixed(1)}, ${worm.next.y.toFixed(1)}`]] : []),
               ]
             : []),
-          ['Event time', `${frame.time.toFixed(0)} s`],
+          [source === 'step' ? 'Simulation time' : 'Event time', `${frame.time.toFixed(0)} s`],
         ]}
       />
       {frame.zones.length > 0 && (

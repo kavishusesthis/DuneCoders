@@ -69,11 +69,23 @@ effects on, for example when recording, open http://localhost:5173/?quality=high
 
 ## Sandworm
 
-The app sends recorded sensor readings (`src/data/sensorReadings.json`) to `POST /api/predict/sandworm`,
-one moment at a time, and plays the answers one after another. The true sandworm position is never sent.
+Every two seconds the app calls `POST /api/sandworm/step`. The backend moves a simulated sandworm, makes the
+25 sensor readings and runs the model on them. The map shows the position that the model works out, not the
+true one. Spice zones with a higher predicted yield attract the sandworm more.
 
-There are twelve runs. A random one starts when the page opens, and another follows when it ends. Add
-`?run=1` to `?run=12` to the address to start with a certain run. For a recording, use
+The settings are in `LIVE_WORM` in `src/api.js`. `buffer_cells` has to stay 0 for now: with 1 or more, the
+starting point (12, 10) is inside a blocked area and the sandworm never moves. With 0 it keeps off the zones,
+but it can sometimes pass close to Arrakeen Command. The backend has one sandworm, so with two open browser
+tabs it moves twice as fast.
+
+### Recorded runs
+
+If the live sandworm is not available, the app sends recorded sensor readings (`src/data/sensorReadings.json`)
+to `POST /api/predict/sandworm`, one moment at a time, and plays the answers one after another. The true
+position is never sent.
+
+There are twelve runs. A random one starts, and another follows when it ends. Add `?run=1` to
+`?run=12` to the address to see a certain run instead of the live sandworm. For a recording, use
 http://localhost:5173/?quality=high&run=1.
 
 The runs were made with `src/analytics/generate_sandworm_dataset.py`, using its zone exclusion with
@@ -84,8 +96,7 @@ of the map is blocked and the sandworm only circles in small gaps. The runs are 
 `POST /api/sandworm/tracker/reset` is called before each event. The backend has one shared tracker, so
 two open browser tabs that load at the same time can disturb each other. Refresh the page if that happens.
 
-If the endpoint does not answer, the app plays a saved run of the same model and says so on screen.
-The sandworm does not depend on the chosen weather scenario.
+If the backend does not answer at all, the app plays a saved run of the same model and says so on screen.
 
 ## Routes
 
@@ -101,6 +112,7 @@ Without the endpoint, the tab says so and the rest of the app keeps working.
 |---|---|
 | `src/App.jsx` | Puts the page together and remembers the scenario, layers and selection |
 | `src/api.js` | Calls the backend and prepares the data. Also holds the water, spice and storm settings |
+| `src/useLiveWorm.js` | Moves the live sandworm every two seconds |
 | `src/wormRuns.js` | Chooses which sandworm run to play |
 | `src/useRoute.js` | Keeps the route up to date while the sandworm moves |
 | `src/data/` | Saved model runs shown without a backend |

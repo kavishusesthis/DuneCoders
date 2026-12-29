@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { loadSandworm, loadState, normalise } from './api'
+import { useLiveWorm } from './useLiveWorm'
 import { useRoute } from './useRoute'
-import { firstRun, otherRun } from './wormRuns'
+import { RUN_CHOSEN, firstRun, otherRun } from './wormRuns'
 import Dashboard from './components/Dashboard'
 import ScenarioPanel from './components/ScenarioPanel'
 import DesertScene from './scene/DesertScene'
@@ -76,8 +77,15 @@ export default function App() {
     load('nominal', FIRST_SEED)
   }, [load])
 
-  // The sandworm does not depend on the scenario.
+  // The live sandworm comes first. The recorded runs are for when the backend can't send it,
+  // or when a certain run was asked for in the address.
+  const canBeLive = connected && !RUN_CHOSEN
+  const live = useLiveWorm({ wanted: canBeLive, moving: playing && arrived, scenario })
+  const isLive = canBeLive && !live.failed
+  const showRecorded = Boolean(state) && !isLive
+
   useEffect(() => {
+    if (!showRecorded) return
     let current = true
     loadSandworm(run, () => current).then((result) => {
       if (!current || !result) return
@@ -90,15 +98,15 @@ export default function App() {
     return () => {
       current = false
     }
-  }, [run, connected])
+  }, [run, connected, showRecorded])
 
   const momentCount = event?.frames.length || 0
   const lastMoment = momentCount + END_PAUSE
   useEffect(() => {
-    if (!playing || !arrived || momentCount === 0) return
+    if (!showRecorded || !playing || !arrived || momentCount === 0) return
     const timer = setInterval(() => setMoment((m) => Math.min(m + 1, lastMoment)), FRAME_MS)
     return () => clearInterval(timer)
-  }, [playing, arrived, momentCount, lastMoment])
+  }, [showRecorded, playing, arrived, momentCount, lastMoment])
 
   const goToNextRun = useCallback(() => {
     setRun((now) => (upcomingRun.current === null || upcomingRun.current === now ? otherRun(now) : upcomingRun.current))
@@ -110,7 +118,8 @@ export default function App() {
     if (isOver) goToNextRun()
   }, [isOver, goToNextRun])
 
-  const frame = event?.frames[Math.min(moment, momentCount - 1)] || null
+  const frame = isLive ? live.frame : event?.frames[Math.min(moment, momentCount - 1)] || null
+  const wormSource = isLive ? 'step' : event?.source
 
   const data = useMemo(() => (state ? normalise(state.raw) : null), [state])
 
@@ -225,7 +234,7 @@ export default function App() {
                 onChange={() => setLayers((current) => ({ ...current, [name]: !current[name] }))}
               />
               {LAYER_NAMES[name]}
-              {name === 'sandworm' && event?.source === 'saved' && ' (saved run)'}
+              {name === 'sandworm' && wormSource === 'saved' && ' (saved run)'}
             </label>
           ))}
         </div>
@@ -249,7 +258,7 @@ export default function App() {
         selected={selected}
         onSelect={select}
         routing={{ options: routeOptions, onChange: setRouteOptions, route, error: routeError, connected }}
-        sandworm={{ frame, source: event?.source, playing, onPlay: () => setPlaying(!playing) }}
+        sandworm={{ frame, source: wormSource, playing, onPlay: () => setPlaying(!playing) }}
       />
     </div>
   )
