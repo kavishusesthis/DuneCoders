@@ -1,6 +1,5 @@
 # Arrakis Pulse – The Spice & Sand Protocol
 
-
 ## Overview
 
 On the unforgiving sands of Arrakis, survival depends on balancing scarce resources, predicting environmental threats, and preventing sabotage. **Arrakis Pulse** is a Desert Survival and Resource Intelligence System designed to optimize spice extraction, predict sandworm activity, predict sandstorm activity and manage water reserves.
