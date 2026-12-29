@@ -50,48 +50,55 @@ function readWeather(env) {
 const SIGNAL_FULL = 60 // a sensor signal this strong counts as the maximum
 const riskWord = (level) => String(level || '').replace(' Risk', '')
 
-// Turns a replayed sandworm event into frames, one for each moment in time.
-function readSandworm(raw, source) {
-  const trail = []
-  const frames = raw.frames.map((f) => {
-    const here = f.activity_detected ? cell(f.estimated_location) : null
-    const readings = Object.fromEntries(
+// Turns one sandworm answer into what the map and panel show. `trail` holds the earlier positions.
+function readMoment(f, trail) {
+  const here = f.activity_detected ? cell(f.estimated_location) : null
+  const frame = {
+    time: number(f.time_s),
+    probability: number(f.activity_probability),
+    risk: riskWord(f.risk_level),
+    readings: Object.fromEntries(
       (f.sensors || []).map((s) => [s.sensor_id, Math.min(1, number(s.signal_strength) / SIGNAL_FULL)]),
-    )
-    const frame = {
-      time: number(f.time_s),
-      probability: number(f.activity_probability),
-      risk: riskWord(f.risk_level),
-      readings,
-      alerts: f.safety_alerts || [],
-      zones: (f.extraction_zone_risks || []).map((z) => ({
-        id: z.zone_id,
-        name: z.zone_name,
-        distance: number(z.min_distance),
-        risk: riskWord(z.risk_level),
-        approaching: z.approaching === true,
-      })),
-      worm: null,
-      raw: f, // the route planner needs the backend's own answer
+    ),
+    alerts: f.safety_alerts || [],
+    zones: (f.extraction_zone_risks || []).map((z) => ({
+      id: z.zone_id,
+      name: z.zone_name,
+      distance: number(z.min_distance),
+      risk: riskWord(z.risk_level),
+      approaching: z.approaching === true,
+    })),
+    worm: null,
+    raw: f, // the route planner needs the backend's own answer
+  }
+  if (here) {
+    const next = cell(f.predicted_next_location)
+    const before = trail.at(-1)
+    const from = before || here
+    const to = before ? here : next || here
+    frame.worm = {
+      ...here,
+      next,
+      trail,
+      risk: frame.risk,
+      heading: Math.atan2(to.y - from.y, to.x - from.x),
+      // The first moment has no earlier position to measure a speed from.
+      speed: before ? number(f.movement?.speed) : null,
+      direction: before ? f.movement?.direction_label : null,
+      cells: cellList(f.affected_grid_cells),
     }
-    if (here) {
-      const next = cell(f.predicted_next_location)
-      const before = trail.at(-1)
-      const from = before || here
-      const to = before ? here : next || here
-      frame.worm = {
-        ...here,
-        next,
-        trail: [...trail],
-        risk: frame.risk,
-        heading: Math.atan2(to.y - from.y, to.x - from.x),
-        // The first moment has no earlier position to measure a speed from.
-        speed: before ? number(f.movement?.speed) : null,
-        direction: before ? f.movement?.direction_label : null,
-        cells: cellList(f.affected_grid_cells),
-      }
-      trail.push(here)
-    }
+  }
+  return frame
+}
+
+const trailAfter = ({ worm }, trail) => (worm ? [...trail, { x: worm.x, y: worm.y }] : trail)
+
+// Turns a recorded sandworm run into frames, one for each moment in time.
+function readSandworm(raw, source) {
+  let trail = []
+  const frames = raw.frames.map((f) => {
+    const frame = readMoment(f, trail)
+    trail = trailAfter(frame, trail)
     return frame
   })
   return { source, eventId: raw.event_id, frames }
@@ -284,6 +291,20 @@ export function loadSandworm(run, isWanted) {
   })
   wormQueue = job
   return job
+}
+
+// How the live sandworm moves. The buffer has to stay 0: with 1 or more, its starting point is
+// inside a blocked area and it never moves.
+export const STEP_SECONDS = 2
+const LIVE_WORM = { delta_t: STEP_SECONDS, speed: 1.8, attraction_strength: 0.15, random_turn_std_deg: 12, buffer_cells: 0 }
+const LIVE_TRAIL = 20 // positions to keep behind the live sandworm
+
+// Moves the live sandworm one step and returns the new moment. `previous` is the moment before it.
+// The answer also has the true position, but the map only shows what the model works out.
+export async function stepSandworm(scenario, previous) {
+  const result = await request('/api/sandworm/step', { scenario_label: scenario, ...LIVE_WORM })
+  const trail = previous ? trailAfter(previous, previous.worm?.trail || []).slice(-LIVE_TRAIL) : []
+  return readMoment({ ...result.prediction, time_s: result.time_s }, trail)
 }
 
 const numberOrNull = (value) => (value === null || value === undefined || !Number.isFinite(Number(value)) ? null : Number(value))
